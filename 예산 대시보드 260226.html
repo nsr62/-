@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2026 지역별 악취 감시 예산 대시보드</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2335;
+    --border: #1e2d47;
+    --accent: #00c9a7;
+    --accent2: #3b82f6;
+    --accent3: #f59e0b;
+    --text: #e2e8f0;
+    --text-muted: #64748b;
+    --text-dim: #94a3b8;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, #0d1b2e 0%, #0a0e1a 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 32px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .header-left h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: #fff;
+  }
+  .header-left h1 span {
+    color: var(--accent);
+  }
+  .header-left p {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .stats-bar {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .stat-pill {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 16px;
+    text-align: center;
+  }
+  .stat-pill .val {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .stat-pill .lbl {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    letter-spacing: 0.5px;
+  }
+  /* Controls */
+  .controls {
+    padding: 16px 32px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .search-box {
+    flex: 1;
+    min-width: 200px;
+    max-width: 320px;
+    position: relative;
+  }
+  .search-box input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px 8px 36px;
+    color: var(--text);
+    font-size: 13px;
+    font-family: 'Noto Sans KR', sans-serif;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .search-box input:focus { border-color: var(--accent); }
+  .search-box::before {
+    content: '🔍';
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 13px;
+  }
+  .filter-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .filter-btn {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 14px;
+    color: var(--text-muted);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: 'Noto Sans KR', sans-serif;
+  }
+  .filter-btn:hover { border-color: var(--accent2); color: var(--text); }
+  .filter-btn.active { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+  .sort-select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 12px;
+    color: var(--text-dim);
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'Noto Sans KR', sans-serif;
+    outline: none;
+  }
+  /* Grid */
+  .main-content {
+    display: flex;
+    height: calc(100vh - 130px);
+    overflow: hidden;
+  }
+  .region-list {
+    width: 340px;
+    min-width: 300px;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .region-item {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .region-item:hover { background: var(--surface2); }
+  .region-item.active { background: #0d2037; border-left: 3px solid var(--accent); }
+  .region-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .region-info { flex: 1; min-width: 0; }
+  .region-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .region-province {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  .region-amount {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    text-align: right;
+    white-space: nowrap;
+  }
+  .region-badges {
+    display: flex;
+    gap: 4px;
+    margin-top: 3px;
+    justify-content: flex-end;
+  }
+  .badge {
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-weight: 500;
+  }
+  .badge-budget { background: #0d2d1e; color: var(--accent); border: 1px solid #1a4d35; }
+  .badge-contact { background: #0d1e3d; color: var(--accent2); border: 1px solid #1a3670; }
+  /* Detail panel */
+  .detail-panel {
+    flex: 1;
+    overflow-y: auto;
+    padding: 28px 32px;
+    background: var(--bg);
+  }
+  .detail-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--text-muted);
+    gap: 12px;
+  }
+  .detail-empty .icon { font-size: 48px; opacity: 0.3; }
+  .detail-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .detail-title-group h2 {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -1px;
+  }
+  .detail-title-group p {
+    color: var(--text-muted);
+    font-size: 13px;
+    margin-top: 4px;
+  }
+  .total-budget-chip {
+    background: linear-gradient(135deg, #0d3d27, #0a2a1c);
+    border: 1px solid #1a5c3a;
+    border-radius: 12px;
+    padding: 12px 24px;
+    text-align: right;
+  }
+  .total-budget-chip .amount {
+    font-size: 22px;
+    font-weight: 700;
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--accent);
+  }
+  .total-budget-chip .label {
+    font-size: 11px;
+    color: #5a9e7a;
+    margin-top: 2px;
+  }
+  /* Sections */
+  .section {
+    margin-bottom: 32px;
+  }
+  .section-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  /* Contacts */
+  .contacts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+  }
+  .contact-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    transition: border-color 0.15s;
+  }
+  .contact-card:hover { border-color: var(--accent2); }
+  .contact-rank {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    display: inline-block;
+    margin-bottom: 8px;
+  }
+  .rank-위원장 { background: #2d1800; color: var(--accent3); border: 1px solid #5a3800; }
+  .rank-부위원장 { background: #1a2a0d; color: #84cc16; border: 1px solid #2d4a18; }
+  .rank-위원, .rank-의원 { background: var(--surface2); color: var(--text-dim); border: 1px solid var(--border); }
+  .contact-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .contact-dept {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+  .contact-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .contact-info a {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-family: 'IBM Plex Mono', monospace;
+    transition: color 0.15s;
+  }
+  .contact-info a:hover { color: var(--accent2); }
+  /* Budget table */
+  .budget-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .budget-table thead th {
+    text-align: left;
+    padding: 8px 12px;
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .budget-table tbody tr {
+    border-bottom: 1px solid #151e2e;
+    transition: background 0.1s;
+  }
+  .budget-table tbody tr:hover { background: var(--surface2); }
+  .budget-table td {
+    padding: 8px 12px;
+    color: var(--text-dim);
+    vertical-align: middle;
+  }
+  .budget-table td.project-col {
+    color: var(--text);
+    max-width: 280px;
+  }
+  .budget-table td.amount-col {
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--accent);
+    white-space: nowrap;
+    text-align: right;
+  }
+  .keyword-tag {
+    display: inline-block;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  /* Keyword summary */
+  .keyword-summary {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .kw-chip {
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 500;
+    border: 1px solid;
+  }
+  .kw-악취 { background: #2d0f0f; color: #f87171; border-color: #5a1e1e; }
+  .kw-모니터링 { background: #0d1e3d; color: #60a5fa; border-color: #1a3670; }
+  .kw-감시단 { background: #1a1a0d; color: #fbbf24; border-color: #3d3a18; }
+  .kw-관제 { background: #1a0d2d; color: #a78bfa; border-color: #3d1a5a; }
+  .kw-기술진단 { background: #0d2a2d; color: #34d399; border-color: #1a4d52; }
+  .kw-etc { background: var(--surface2); color: var(--text-dim); border-color: var(--border); }
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #2d4060; }
+
+  /* Sub-region (군/구) indented style */
+  .region-item.sub-region {
+    padding-left: 36px;
+    background: #0c1521;
+  }
+  .region-item.sub-region:hover { background: #112030; }
+  .region-item.sub-region.active { background: #0a1d2e; border-left: 3px solid var(--accent); }
+  .region-item.sub-region .region-name { font-size: 13px; color: var(--text-dim); }
+  .sub-region-connector {
+    position: absolute;
+    left: 24px;
+    top: -8px;
+    width: 12px;
+    height: calc(100% + 8px);
+    border-left: 1px dashed #1e3a5a;
+    border-bottom: 1px dashed #1e3a5a;
+    border-bottom-left-radius: 4px;
+    pointer-events: none;
+  }
+  .region-item.sub-region { position: relative; }
+  .region-item.parent-has-sub { border-bottom: none; }
+  .no-contact-note {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-style: italic;
+    margin-top: 4px;
+  }
+  /* count badge in list */
+  .count-badge {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 10px;
+    background: var(--surface2);
+    color: var(--text-muted);
+    font-family: 'IBM Plex Mono', monospace;
+    flex-shrink: 0;
+  }
+  .no-results {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+  .region-item.parent-city {
+    background: #0a1520;
+    border-bottom: 1px solid var(--border);
+  }
+  .region-item.parent-city .region-name {
+    font-weight: 700;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>🌿 2026 지역별 <span>악취 감시</span> 예산 현황</h1>
+    <p>종합_예산_2026 × 지역별 위원 연락망 통합 대시보드</p>
+  </div>
+  <div class="stats-bar">
+    <div class="stat-pill">
+      <div class="val" id="stat-regions">0</div>
+      <div class="lbl">총 지역 수</div>
+    </div>
+    <div class="stat-pill">
+      <div class="val" id="stat-total">0억</div>
+      <div class="lbl">총 예산 (천원)</div>
+    </div>
+    <div class="stat-pill">
+      <div class="val" id="stat-items">0</div>
+      <div class="lbl">사업 항목</div>
+    </div>
+    <div class="stat-pill">
+      <div class="val" id="stat-contacts">0</div>
+      <div class="lbl">위원 연락망</div>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="지역명, 사업명, 부서 검색...">
+  </div>
+  <div class="filter-group" id="provinceFilters"></div>
+  <select class="sort-select" id="sortSelect">
+    <option value="name">지역명순</option>
+    <option value="budget_desc">예산 높은순</option>
+    <option value="budget_asc">예산 낮은순</option>
+    <option value="items">항목 많은순</option>
+  </select>
+</div>
+
+<div class="main-content">
+  <div class="region-list" id="regionList"></div>
+  <div class="detail-panel" id="detailPanel">
+    <div class="detail-empty">
+      <div class="icon">📊</div>
+      <div>좌측 목록에서 지역을 선택하세요</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const RAW_DATA = [{"city": "서울특별시", "province": "서울특별시", "total_budget": 1256500.0, "budget_items": [{"no": 8000, "province": "서울특별시", "city": "강남구청", "dept": "치수과", "category": "하수도 유지관리", "project": "하수악취 저감시설 유지관리 및 약품 구입", "amount": 125000.0, "keyword": "악취"}, {"no": 8001, "province": "서울특별시", "city": "강남구청", "dept": "환경과", "category": "대기환경 개선", "project": "미세먼지 불법배출 감시단 운영 (인건비 등)", "amount": 142500.0, "keyword": "감시단"}, {"no": 8002, "province": "서울특별시", "city": "강남구청", "dept": "자원순환과", "category": "폐기물 처리", "project": "환경자원센터 악취방지 시설 운영 및 기술진단", "amount": 85000.0, "keyword": "악취, 기술진단"}, {"no": 8003, "province": "서울특별시", "city": "강동구청", "dept": "치수과", "category": "하수도 시설 관리", "project": "하수도 악취저감 장치 설치 및 유지보수", "amount": 98000.0, "keyword": "악취"}, {"no": 8004, "province": "서울특별시", "city": "강동구청", "dept": "청소행정과", "category": "폐기물 관리", "project": "자원순환센터 악취 모니터링 시스템 운영", "amount": 24000.0, "keyword": "악취, 모니터링"}, {"no": 8005, "province": "서울특별시", "city": "광진구청", "dept": "치수과", "category": "하수도 유지관리", "project": "하수악취 스프레이 및 낙차완화시설 관리", "amount": 110000.0, "keyword": "악취"}, {"no": 8006, "province": "서울특별시", "city": "광진구청", "dept": "환경과", "category": "환경 보호", "project": "환경오염행위 시민감시단 활동 지원", "amount": 12400.0, "keyword": "감시단"}, {"no": 8007, "province": "서울특별시", "city": "서초구청", "dept": "물관리과", "category": "하수도 관리", "project": "하수관로 악취저감시설(공기공급장치) 관제", "amount": 45000.0, "keyword": "악취, 관제"}, {"no": 8008, "province": "서울특별시", "city": "서초구청", "dept": "기후환경과", "category": "대기질 관리", "project": "미세먼지 및 생활악취 모니터링 운영", "amount": 36000.0, "keyword": "악취, 모니터링"}, {"no": 8009, "province": "서울특별시", "city": "송파구청", "dept": "치수과", "category": "하수도 유지관리", "project": "하수악취 지도 제작 및 저감대책 수립 용역", "amount": 150000.0, "keyword": "악취, 모니터링"}, {"no": 8010, "province": "서울특별시", "city": "송파구청", "dept": "자원순환과", "category": "폐기물 처리", "project": "음식물류 폐기물 처리시설 악취기술진단", "amount": 75000.0, "keyword": "악취, 기술진단"}, {"no": 8011, "province": "서울특별시", "city": "영등포구청", "dept": "치수과", "category": "하수도 관리", "project": "하수악취 모니터링 및 자동제어 시스템 유지보수", "amount": 68000.0, "keyword": "악취, 관제"}, {"no": 8012, "province": "서울특별시", "city": "영등포구청", "dept": "환경과", "category": "환경 행정", "project": "환경감시단(민·관 합동) 운영 및 단속 여비", "amount": 15600.0, "keyword": "감시단"}, {"no": 8013, "province": "서울특별시", "city": "중랑구청", "dept": "치수과", "category": "하수도 관리", "project": "하수악취 저감시설 유지비 및 보수공사", "amount": 142000.0, "keyword": "악취"}, {"no": 8014, "province": "서울특별시", "city": "중랑구청", "dept": "환경과", "category": "대기환경 관리", "project": "미세먼지 및 악취 발생원 감시지원 사업", "amount": 128000.0, "keyword": "악취, 감시단"}], "contacts": [], "is_parent_summary": true}, {"city": "강남구청", "province": "서울특별시", "total_budget": 352500.0, "budget_items": [{"no": 8000, "province": "서울특별시", "city": "강남구청", "dept": "치수과", "category": "하수도 유지관리", "project": "하수악취 저감시설 유지관리 및 약품 구입", "amount": 125000.0, "keyword": "악취"}, {"no": 8001, "province": "서울특별시", "city": "강남구청", "dept": "환경과", "category": "대기환경 개선", "project": "미세먼지 불법배출 감시단 운영 (인건비 등)", "amount": 142500.0, "keyword": "감시단"}, {"no": 8002, "province": "서울특별시", "city": "강남구청", "dept": "자원순환과", "category": "폐기물 처리", "project": "환경자원센터 악취방지 시설 운영 및 기술진단", "amount": 85000.0, "keyword": "악취, 기술진단"}], "contacts": []}, {"city": "강동구청", "province": "서울특별시", "total_budget": 122000.0, "budget_items": [{"no": 8003, "province": "서울특별시", "city": "강동구청", "dept": "치수과", "category": "하수도 시설 관리", "project": "하수도 악취저감 장치 설치 및 유지보수", "amount": 98000.0, "keyword": "악취"}, {"no": 8004, "province": "서울특별시", "city": "강동구청", "dept": "청소행정과", "category": "폐기물 관리", "project": "자원순환센터 악취 모니터링 시스템 운영", "amount": 24000.0, "keyword": "악취, 모니터링"}], "contacts": []}, {"city": "광진구청", "province": "서울특별시", "total_budget": 122400.0, "budget_items": [{"no": 8005, "province": "서울특별시", "city": "광진구청", "dept": "치수과", "category": "하수도 유지관리", "project": "하수악취 스프레이 및 낙차완화시설 관리", "amount": 110000.0, "keyword": "악취"}, {"no": 8006, "province": "서울특별시", "city": "광진구청", "dept": "환경과", "category": "환경 보호", "project": "환경오염행위 시민감시단 활동 지원", "amount": 12400.0, "keyword": "감시단"}], "contacts": []}, {"city": "서초구청", "province": "서울특별시", "total_budget": 81000.0, "budget_items": [{"no": 8007, "province": "서울특별시", "city": "서초구청", "dept": "물관리과", "category": "하수도 관리", "project": "하수관로 악취저감시설(공기공급장치) 관제", "amount": 45000.0, "keyword": "악취, 관제"}, {"no": 8008, "province": "서울특별시", "city": "서초구청", "dept": "기후환경과", "category": "대기질 관리", "project": "미세먼지 및 생활악취 모니터링 운영", "amount": 36000.0, "keyword": "악취, 모니터링"}], "contacts": []}, {"city": "송파구청", "province": "서울특별시", "total_budget": 225000.0, "budget_items": [{"no": 8009, "province": "서울특별시", "city": "송파구청", "dept": "치수과", "category": "하수도 유지관리", "project": "하수악취 지도 제작 및 저감대책 수립 용역", "amount": 150000.0, "keyword": "악취, 모니터링"}, {"no": 8010, "province": "서울특별시", "city": "송파구청", "dept": "자원순환과", "category": "폐기물 처리", "project": "음식물류 폐기물 처리시설 악취기술진단", "amount": 75000.0, "keyword": "악취, 기술진단"}], "contacts": []}, {"city": "영등포구청", "province": "서울특별시", "total_budget": 83600.0, "budget_items": [{"no": 8011, "province": "서울특별시", "city": "영등포구청", "dept": "치수과", "category": "하수도 관리", "project": "하수악취 모니터링 및 자동제어 시스템 유지보수", "amount": 68000.0, "keyword": "악취, 관제"}, {"no": 8012, "province": "서울특별시", "city": "영등포구청", "dept": "환경과", "category": "환경 행정", "project": "환경감시단(민·관 합동) 운영 및 단속 여비", "amount": 15600.0, "keyword": "감시단"}], "contacts": []}, {"city": "중랑구청", "province": "서울특별시", "total_budget": 270000.0, "budget_items": [{"no": 8013, "province": "서울특별시", "city": "중랑구청", "dept": "치수과", "category": "하수도 관리", "project": "하수악취 저감시설 유지비 및 보수공사", "amount": 142000.0, "keyword": "악취"}, {"no": 8014, "province": "서울특별시", "city": "중랑구청", "dept": "환경과", "category": "대기환경 관리", "project": "미세먼지 및 악취 발생원 감시지원 사업", "amount": 128000.0, "keyword": "악취, 감시단"}], "contacts": []}, {"city": "고양시청", "province": "경기도", "total_budget": 1973600.0, "budget_items": [{"no": 504, "province": "경기도", "city": "고양시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 505, "province": "경기도", "city": "고양시청", "dept": "환경정책과", "category": "환경보전", "project": "민간환경감시단 운영 (하천 및 오염원 감시)", "amount": 245600.0, "keyword": "감시단"}, {"no": 506, "province": "경기도", "city": "고양시청", "dept": "", "category": "수질관리", "project": "생태하천 수질 실시간 모니터링 시스템 유지관리", "amount": 72000.0, "keyword": "모니터링"}, {"no": 507, "province": "경기도", "city": "고양시청", "dept": "기후에너지과", "category": "대기환경관리", "project": "대기 및 악취 무인 모니터링 시스템 운영", "amount": 58000.0, "keyword": "악취, 모니터링"}, {"no": 508, "province": "경기도", "city": "고양시청", "dept": "", "category": "악취관리", "project": "악취배출사업장 악취 기술진단 지원 사업", "amount": 65000.0, "keyword": "악취 기술 진단"}, {"no": 509, "province": "경기도", "city": "고양시청", "dept": "자원순환과", "category": "폐기물관리", "project": "생활폐기물 불법투기 감시단 운영 및 홍보", "amount": 310000.0, "keyword": "감시단"}, {"no": 510, "province": "경기도", "city": "고양시청", "dept": "", "category": "시설운영", "project": "환경에너지시설 악취 저감 및 노후 시설 보수", "amount": 185000.0, "keyword": "악취"}, {"no": 511, "province": "경기도", "city": "고양시청", "dept": "", "category": "시설운영", "project": "폐기물 처리시설 통합 관제 시스템 고도화", "amount": 94000.0, "keyword": "관제"}, {"no": 512, "province": "경기도", "city": "고양시청", "dept": "도시농업과", "category": "축산관리", "project": "축산악취개선사업 (광역악취개선 시설 지원)", "amount": 820000.0, "keyword": "악취"}, {"no": 513, "province": "경기도", "city": "고양시청", "dept": "", "category": "축산관리", "project": "축산환경 ICT 모니터링 시스템 설치 지원", "amount": 124000.0, "keyword": "모니터링, 악취"}, {"no": 514, "province": "경기도", "city": "고양시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "광주시청", "province": "경기도", "total_budget": 14423678.0, "budget_items": [{"no": 580, "province": "경기도", "city": "광주시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 581, "province": "경기도", "city": "광주시청", "dept": "기후탄소과", "category": "맑고 상쾌한 청정도시 광주", "project": "온실가스 배출권거래제: 배출권 구입 및 명세서 검증 용역 등", "amount": 285900.0, "keyword": "모니터링"}, {"no": 582, "province": "경기도", "city": "광주시청", "dept": "", "category": "맑고 상쾌한 청정도시 광주", "project": "생활환경 관리: 환경오염 측정기기 성능 검사 및 악취포집백 구입 등", "amount": 6397.0, "keyword": "악취"}, {"no": 583, "province": "경기도", "city": "광주시청", "dept": "수질정책과", "category": "깨끗한 상수원 보존", "project": "오염물질배출업소 통합지도점검: 지도점검 인건비, 방제물품 구입, 차량 관리", "amount": 32905.0, "keyword": "모니터링"}, {"no": 584, "province": "경기도", "city": "광주시청", "dept": "", "category": "깨끗한 상수원 보존", "project": "수질 실시간 모니터링 시스템 유지관리: 비점오염저감시설 유지관리 등", "amount": 85300.0, "keyword": "모니터링"}, {"no": 585, "province": "경기도", "city": "광주시청", "dept": "자원순환과", "category": "폐기물 자원화", "project": "깨끗한 쓰레기 처리 감시원 운영: 쓰레기 처리 감시원 운영 인건비 및 운영비", "amount": 740000.0, "keyword": "감시단"}, {"no": 586, "province": "경기도", "city": "광주시청", "dept": "", "category": "폐기물 자원화", "project": "광주시 생활적환장 운영: 생활 적환장 운영비 중 악취 제거용 탈취제 구입비 포함", "amount": 13273176.0, "keyword": "악취"}, {"no": 587, "province": "경기도", "city": "광주시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "김포시청", "province": "경기도", "total_budget": 1729000.0, "budget_items": [{"no": 376, "province": "경기도", "city": "김포시청", "dept": "축산과", "category": "축산환경개선", "project": "축산악취개선사업 (시설 및 장비 지원)", "amount": 845000.0, "keyword": "악취"}, {"no": 377, "province": "경기도", "city": "김포시청", "dept": "축산과", "category": "축산환경개선", "project": "축산악취측정 ICT 기계장비 설치 및 모니터링", "amount": 120000.0, "keyword": "악취, 모니터링"}, {"no": 378, "province": "경기도", "city": "김포시청", "dept": "축산과", "category": "축산환경개선", "project": "악취방지 기술진단 및 컨설팅 지원", "amount": 45000.0, "keyword": "악취 기술 진단"}, {"no": 379, "province": "경기도", "city": "김포시청", "dept": "자원순환과", "category": "폐기물 관리", "project": "자원순환센터 악취방지시설 운영 및 정비", "amount": 215000.0, "keyword": "악취"}, {"no": 380, "province": "경기도", "city": "김포시청", "dept": "해양하천과", "category": "하천관리", "project": "하천 오염원 모니터링 및 수질 관리", "amount": 92000.0, "keyword": "모니터링"}, {"no": 440, "province": "경기도", "city": "김포시청", "dept": "", "category": "하천관리", "project": "하천 불법행위 감시단 (하천 살피미) 운영", "amount": 74000.0, "keyword": "감시단"}, {"no": 441, "province": "경기도", "city": "김포시청", "dept": "환경지도과", "category": "환경오염방지", "project": "환경오염행위 민간감시단 운영", "amount": 240000.0, "keyword": "감시단"}, {"no": 442, "province": "경기도", "city": "김포시청", "dept": "", "category": "악취관리", "project": "악취배출업소 기술진단 지원 사업", "amount": 60000.0, "keyword": "악취 기술 진단"}, {"no": 443, "province": "경기도", "city": "김포시청", "dept": "", "category": "악취관리", "project": "대기 및 악취 모니터링 시스템 유지관리", "amount": 38000.0, "keyword": "악취, 모니터링"}, {"no": 444, "province": "경기도", "city": "김포시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "남양시청", "province": "경기도", "total_budget": 131761373.0, "budget_items": [{"no": 558, "province": "경기도", "city": "남양시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 559, "province": "경기도", "city": "남양시청", "dept": "기후에너지과", "category": "대기환경관리", "project": "수도권대기질 환경개선 추진 (악취/미세먼지 관리 포함)", "amount": 27863691.0, "keyword": "모니터링, 악취"}, {"no": 560, "province": "경기도", "city": "남양시청", "dept": "환경정책과", "category": "수질관리", "project": "상수원관리지역 주민지원사업 (오염원 감시 등)", "amount": 10820325.0, "keyword": "감시, 수질"}, {"no": 561, "province": "경기도", "city": "남양시청", "dept": "자원순환과", "category": "시설운영", "project": "폐기물처리 시설관리 및 자원화 사업 (주변 악취 관리)", "amount": 19097964.0, "keyword": "관제, 모니터링"}, {"no": 562, "province": "경기도", "city": "남양시청", "dept": "자원순환과", "category": "폐기물관리", "project": "생활폐기물 처리 및 매립장 유지관리 (무단투기 감시 등)", "amount": 64415430.0, "keyword": "감시단, 무단투기"}, {"no": 563, "province": "경기도", "city": "남양시청", "dept": "산림녹지과", "category": "산림관리", "project": "산불방지추진 (산림 오염 및 화재 감시)", "amount": 1672856.0, "keyword": "감시단, 관제"}, {"no": 564, "province": "경기도", "city": "남양시청", "dept": "환경정책과", "category": "수질관리", "project": "한강수계 수질개선 사업", "amount": 610080.0, "keyword": "모니터링, 수질"}, {"no": 565, "province": "경기도", "city": "남양시청", "dept": "산림녹지과", "category": "산림관리", "project": "병해충 방제 및 산림보호", "amount": 2565766.0, "keyword": "모니터링"}, {"no": 566, "province": "경기도", "city": "남양시청", "dept": "생태하천과", "category": "하천관리", "project": "하천 내 생활민원 바로처리 및 환경정비", "amount": 822496.0, "keyword": "관제, 모니터링"}, {"no": 567, "province": "경기도", "city": "남양시청", "dept": "공원조성과", "category": "공원관리", "project": "도시공원 및 녹지 유지관리", "amount": 3701580.0, "keyword": "모니터링, 관제"}, {"no": 568, "province": "경기도", "city": "남양시청", "dept": "기후에너지과", "category": "에너지관리", "project": "발전소주변 지원사업", "amount": 191185.0, "keyword": "모니터링"}, {"no": 569, "province": "경기도", "city": "남양시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "동두천시청", "province": "경기도", "total_budget": 803400.0, "budget_items": [{"no": 472, "province": "경기도", "city": "동두천시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 473, "province": "경기도", "city": "동두천시청", "dept": "환경보호과", "category": "대기환경개선", "project": "민간환경감시단 운영 (악취 및 미세먼지 불법배출 감시)", "amount": 165400.0, "keyword": "감시단, 악취"}, {"no": 474, "province": "경기도", "city": "동두천시청", "dept": "", "category": "대기환경개선", "project": "대기오염 및 악취 무인 모니터링 시스템 유지보수", "amount": 32000.0, "keyword": "모니터링, 악취"}, {"no": 475, "province": "경기도", "city": "동두천시청", "dept": "", "category": "악취관리", "project": "산업단지 및 취약지역 악취 기술 진단 지원", "amount": 45000.0, "keyword": "악취 기술 진단"}, {"no": 476, "province": "경기도", "city": "동두천시청", "dept": "농업축산위생과", "category": "축산환경개선", "project": "축산악취 개선 사업 (시설 및 장비 지원)", "amount": 420000.0, "keyword": "악취"}, {"no": 477, "province": "경기도", "city": "동두천시청", "dept": "", "category": "축산환경개선", "project": "축산악취 모니터링 시스템(ICT) 설치 지원", "amount": 105000.0, "keyword": "모니터링, 악취"}, {"no": 478, "province": "경기도", "city": "동두천시청", "dept": "", "category": "축산환경개선", "project": "축산환경 감시 및 악취 저감 지도 (민간 감시 인력)", "amount": 36000.0, "keyword": "감시단, 악취"}, {"no": 479, "province": "경기도", "city": "동두천시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "성남시청", "province": "경기도", "total_budget": 147572230.0, "budget_items": [{"no": 538, "province": "경기도", "city": "성남시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 539, "province": "경기도", "city": "성남시청", "dept": "환경보호일반", "category": "악취소음개선", "project": "사업장 및 시설 악취 저감 지원, 소음 관리 ", "amount": 795736.0, "keyword": "악취"}, {"no": 540, "province": "경기도", "city": "성남시청", "dept": "대기", "category": "대기오염 저감사업", "project": "대기질 모니터링 및 미세먼지 감시단 운영", "amount": 993584.0, "keyword": "모니터링, 감시단"}, {"no": 541, "province": "경기도", "city": "성남시청", "dept": "환경보호일반", "category": "생활환경개선", "project": "기후변화 대응 및 생활환경 오염도 모니터링", "amount": 340505.0, "keyword": "모니터링"}, {"no": 542, "province": "경기도", "city": "성남시청", "dept": "상하수도 수질", "category": "수질개선사업", "project": "하천 수질 모니터링 및 오염원 관리", "amount": 316226.0, "keyword": "모니터링"}, {"no": 543, "province": "경기도", "city": "성남시청", "dept": "", "category": "수질복원과 운영", "project": "하수처리시설 악취 기술 진단 및 통합 관제 (공기업)", "amount": 106526277.0, "keyword": "악취 기술 진단, 관제"}, {"no": 544, "province": "경기도", "city": "성남시청", "dept": "폐기물", "category": "소각장 운영유지관리", "project": "폐기물 시설 통합 관제 및 배출가스 모니터링", "amount": 38599902.0, "keyword": "관제, 모니터링"}, {"no": 545, "province": "경기도", "city": "성남시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "수원시청", "province": "경기도", "total_budget": 2346764.0, "budget_items": [{"no": 588, "province": "경기도", "city": "수원시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 589, "province": "경기도", "city": "수원시청", "dept": "환경정책과", "category": "환경오염방지", "project": "환경오염행위 상시 감시체계 구축", "amount": 224964.0, "keyword": "감시단"}, {"no": 590, "province": "경기도", "city": "수원시청", "dept": "", "category": "환경오염방지", "project": "대기 및 악취 모니터링 시스템 유지관리", "amount": 42000.0, "keyword": "악취, 모니터링"}, {"no": 591, "province": "경기도", "city": "수원시청", "dept": "기후에너지과", "category": "에너지 효율화 및 자립", "project": "신재생에너지 보급 지원", "amount": 1424800.0, "keyword": "모니터링"}, {"no": 592, "province": "경기도", "city": "수원시청", "dept": "청소자원과", "category": "폐기물 관리", "project": "자원회수시설 악취방지시설 운영 및 정비", "amount": 245000.0, "keyword": "악취"}, {"no": 593, "province": "경기도", "city": "수원시청", "dept": "", "category": "폐기물 관리", "project": "폐기물 무단투기 감시단 운영", "amount": 312000.0, "keyword": "감시단"}, {"no": 594, "province": "경기도", "city": "수원시청", "dept": "수질하천과", "category": "하천관리", "project": "하천 오염원 모니터링 및 수질 관리", "amount": 98000.0, "keyword": "모니터링"}, {"no": 595, "province": "경기도", "city": "수원시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "시흥시청", "province": "경기도", "total_budget": 1320000.0, "budget_items": [{"no": 515, "province": "경기도", "city": "시흥시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 516, "province": "경기도", "city": "시흥시청", "dept": "환경정책과", "category": "환경보전", "project": "민간환경감시단 운영 (수질 오염원 및 불법행위 감시)", "amount": 156000.0, "keyword": "감시단"}, {"no": 517, "province": "경기도", "city": "시흥시청", "dept": "", "category": "수질관리", "project": "하천 수질 실시간 모니터링 및 오염원 추적 관리", "amount": 64500.0, "keyword": "모니터링"}, {"no": 518, "province": "경기도", "city": "시흥시청", "dept": "대기정책과", "category": "대기환경관리", "project": "시화산단 악취 및 대기오염물질 관제센터 운영", "amount": 245000.0, "keyword": "관제, 악취"}, {"no": 519, "province": "경기도", "city": "시흥시청", "dept": "", "category": "대기환경관리", "project": "악취 무인 모니터링 시스템 유지보수 및 센서 교체", "amount": 82000.0, "keyword": "악취, 모니터링"}, {"no": 520, "province": "경기도", "city": "시흥시청", "dept": "", "category": "대기환경관리", "project": "민간환경감시단(악취 전문) 운영 및 야간 순찰", "amount": 210500.0, "keyword": "감시단, 악취"}, {"no": 521, "province": "경기도", "city": "시흥시청", "dept": "", "category": "대기환경관리", "project": "소규모 사업장 악취 기술진단 및 기술 지원", "amount": 75000.0, "keyword": "악취 기술 진단"}, {"no": 522, "province": "경기도", "city": "시흥시청", "dept": "자원순환과", "category": "폐기물관리", "project": "생활폐기물 무단투기 감시단 운영 및 단속용 CCTV 관리", "amount": 295000.0, "keyword": "감시단"}, {"no": 523, "province": "경기도", "city": "시흥시청", "dept": "", "category": "시설운영", "project": "폐기물 처리시설(그린센터 등) 악취 모니터링", "amount": 124000.0, "keyword": "악취, 모니터링"}, {"no": 524, "province": "경기도", "city": "시흥시청", "dept": "", "category": "시설운영", "project": "폐기물 반입 차량 통합 관제 시스템 유지보수", "amount": 68000.0, "keyword": "관제"}, {"no": 525, "province": "경기도", "city": "시흥시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "안산시청", "province": "경기도", "total_budget": 1327500.0, "budget_items": [{"no": 526, "province": "경기도", "city": "안산시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 527, "province": "경기도", "city": "안산시청", "dept": "환경정책과", "category": "대기환경관리", "project": "U-Clean 환경시스템 운영 및 유지보수 (악취 관제)", "amount": 184000.0, "keyword": "관제, 악취"}, {"no": 528, "province": "경기도", "city": "안산시청", "dept": "", "category": "대기환경관리", "project": "악취 무인 모니터링 시스템 교체 및 센서 구입", "amount": 95000.0, "keyword": "악취, 모니터링"}, {"no": 529, "province": "경기도", "city": "안산시청", "dept": "", "category": "환경보전", "project": "민간환경감시단 운영 (산단 및 하천 오염 감시)", "amount": 224500.0, "keyword": "감시단"}, {"no": 530, "province": "경기도", "city": "안산시청", "dept": "", "category": "대기환경관리", "project": "악취배출사업장 악취 기술진단 지원 사업", "amount": 50000.0, "keyword": "악취 기술 진단"}, {"no": 531, "province": "경기도", "city": "안산시청", "dept": "자원순환과", "category": "폐기물관리", "project": "생활폐기물 무단투기 감시단 (인건비 및 운영)", "amount": 340000.0, "keyword": "감시단"}, {"no": 532, "province": "경기도", "city": "안산시청", "dept": "", "category": "시설운영", "project": "폐기물 처리시설 주변 악취 모니터링", "amount": 86000.0, "keyword": "악취, 모니터링"}, {"no": 533, "province": "경기도", "city": "안산시청", "dept": "해양수산과", "category": "해양관리", "project": "해양쓰레기 수거 및 불법행위 감시단 운영", "amount": 135000.0, "keyword": "감시단"}, {"no": 534, "province": "경기도", "city": "안산시청", "dept": "", "category": "해양관리", "project": "어항 및 연안 해수 수질 모니터링 분석", "amount": 38000.0, "keyword": "모니터링"}, {"no": 535, "province": "경기도", "city": "안산시청", "dept": "건설도로하천과", "category": "하천관리", "project": "지방하천 불법점유 및 오염 감시단 (하천지킴이)", "amount": 120000.0, "keyword": "감시단"}, {"no": 536, "province": "경기도", "city": "안산시청", "dept": "", "category": "하천관리", "project": "스마트 하천 수위 및 수질 모니터링 관제 유지보수", "amount": 55000.0, "keyword": "관제, 모니터링"}, {"no": 537, "province": "경기도", "city": "안산시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "안성시청", "province": "경기도", "total_budget": 911000.0, "budget_items": [{"no": 605, "province": "경기도", "city": "안성시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 606, "province": "경기도", "city": "안성시청", "dept": "환경과", "category": "대기환경 개선", "project": "첨단감시 장비를 활용한 대기오염원 모니터링", "amount": 114000.0, "keyword": "모니터링"}, {"no": 607, "province": "경기도", "city": "안성시청", "dept": "", "category": "대기환경 개선", "project": "악취배출업소 기술진단 지원사업", "amount": 30000.0, "keyword": "악취 기술 진단"}, {"no": 608, "province": "경기도", "city": "안성시청", "dept": "", "category": "대기환경 개선", "project": "대기 및 악취 모니터링 시스템 유지관리", "amount": 42000.0, "keyword": "악취, 모니터링"}, {"no": 609, "province": "경기도", "city": "안성시청", "dept": "", "category": "대기환경 개선", "project": "민간계층 이용시설 실내공기질 모니터링", "amount": 10000.0, "keyword": "모니터링"}, {"no": 610, "province": "경기도", "city": "안성시청", "dept": "자원순환과", "category": "폐기물 관리", "project": "생활폐기물 무단투기 감시원 운영", "amount": 240000.0, "keyword": "감시단"}, {"no": 611, "province": "경기도", "city": "안성시청", "dept": "", "category": "폐기물 관리", "project": "자원순환센터 악취방지시설 운영 및 보수", "amount": 125000.0, "keyword": "악취"}, {"no": 612, "province": "경기도", "city": "안성시청", "dept": "하수도과", "category": "하수도 운영", "project": "공공하수도 악취방지시설 설치 및 개선", "amount": 200000.0, "keyword": "악취"}, {"no": 613, "province": "경기도", "city": "안성시청", "dept": "", "category": "하수도 운영", "project": "하수관로 준설 및 모니터링 시스템 운영", "amount": 150000.0, "keyword": "모니터링"}, {"no": 614, "province": "경기도", "city": "안성시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "양주시청", "province": "경기도", "total_budget": 2567800.0, "budget_items": [{"no": 461, "province": "경기도", "city": "양주시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 462, "province": "경기도", "city": "양주시청", "dept": "축산과", "category": "축산환경개선", "project": "축산악취개선사업 (광역악취개선 및 시설지원)", "amount": 1250000.0, "keyword": "악취"}, {"no": 463, "province": "경기도", "city": "양주시청", "dept": "", "category": "축산환경개선", "project": "축산악취 모니터링 시스템 구축 및 장비 유지보수", "amount": 84000.0, "keyword": "악취, 모니터링"}, {"no": 464, "province": "경기도", "city": "양주시청", "dept": "환경정책과", "category": "환경보전", "project": "환경오염행위 민간환경감시단 운영 (인건비 등)", "amount": 215800.0, "keyword": "감시단"}, {"no": 465, "province": "경기도", "city": "양주시청", "dept": "기후에너지과", "category": "대기환경관리", "project": "미세먼지 및 악취 대응 민간감시단 운영", "amount": 192000.0, "keyword": "감시단, 악취"}, {"no": 466, "province": "경기도", "city": "양주시청", "dept": "", "category": "대기환경관리", "project": "대기 및 악취 무인 모니터링 시스템 관리", "amount": 56000.0, "keyword": "악취, 모니터링"}, {"no": 467, "province": "경기도", "city": "양주시청", "dept": "", "category": "대기환경관리", "project": "악취배출시설 악취 기술진단 지원 사업", "amount": 55000.0, "keyword": "악취 기술 진단"}, {"no": 468, "province": "경기도", "city": "양주시청", "dept": "하수과", "category": "하수처리운영", "project": "공공하수처리시설 악취 기술진단 (법정진단)", "amount": 90000.0, "keyword": "악취 기술 진단"}, {"no": 469, "province": "경기도", "city": "양주시청", "dept": "", "category": "하수처리운영", "project": "하수도 시설 통합 관제 센터 운영 및 모니터링", "amount": 245000.0, "keyword": "관제, 모니터링"}, {"no": 470, "province": "경기도", "city": "양주시청", "dept": "", "category": "하수처리운영", "project": "하수관로 악취 저감 시설 설치 및 부수 기재 구입", "amount": 380000.0, "keyword": "악취"}, {"no": 471, "province": "경기도", "city": "양주시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "여주시청", "province": "경기도", "total_budget": 1591840.0, "budget_items": [{"no": 570, "province": "경기도", "city": "여주시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 571, "province": "경기도", "city": "여주시청", "dept": "축산과", "category": "축산관리", "project": "축산악취개선사업", "amount": 511600.0, "keyword": "악취, 개선"}, {"no": 572, "province": "경기도", "city": "여주시청", "dept": "", "category": "축산관리", "project": "가축분뇨 정화재이용 및 악취저감", "amount": 300000.0, "keyword": "악취, 저감"}, {"no": 573, "province": "경기도", "city": "여주시청", "dept": "", "category": "축산관리", "project": "축산환경 개선(악취저감시설 등)", "amount": 225000.0, "keyword": "악취, 환경개선"}, {"no": 574, "province": "경기도", "city": "여주시청", "dept": "환경과", "category": "대기환경관리", "project": "대기오염 모니터링(측정망 등)", "amount": 114840.0, "keyword": "모니터링"}, {"no": 575, "province": "경기도", "city": "여주시청", "dept": "", "category": "수질관리", "project": "개인하수처리시설 악취 저감 지원", "amount": 50000.0, "keyword": "악취, 저감"}, {"no": 576, "province": "경기도", "city": "여주시청", "dept": "자원순환과", "category": "폐기물관리", "project": "생활폐기물 무단투기 감시단 운영", "amount": 185400.0, "keyword": "감시단, 무단투기"}, {"no": 577, "province": "경기도", "city": "여주시청", "dept": "", "category": "시설운영", "project": "폐기물처리시설 주변 환경 모니터링", "amount": 85000.0, "keyword": "모니터링"}, {"no": 578, "province": "경기도", "city": "여주시청", "dept": "농정과", "category": "농업관리", "project": "농업환경 모니터링 및 오염원 관리", "amount": 120000.0, "keyword": "모니터링"}, {"no": 579, "province": "경기도", "city": "여주시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "오산시청", "province": "경기도", "total_budget": 1156465.0, "budget_items": [{"no": 596, "province": "경기도", "city": "오산시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 597, "province": "경기도", "city": "오산시청", "dept": "농축산정책과", "category": "축산산업 육성 및 지원", "project": "축산악취개선사업", "amount": 556000.0, "keyword": "악취"}, {"no": 598, "province": "경기도", "city": "오산시청", "dept": "", "category": "축산산업 육성 및 지원", "project": "축산악취측정 ICT 기계장비 설치 및 모니터링", "amount": 60000.0, "keyword": "악취, 모니터링"}, {"no": 599, "province": "경기도", "city": "오산시청", "dept": "환경과", "category": "환경오염방지", "project": "환경오염행위 민간감시단 운영", "amount": 103465.0, "keyword": "감시단"}, {"no": 600, "province": "경기도", "city": "오산시청", "dept": "", "category": "대기환경 개선", "project": "대기 및 악취 모니터링 시스템 유지관리", "amount": 42000.0, "keyword": "악취, 모니터링"}, {"no": 601, "province": "경기도", "city": "오산시청", "dept": "", "category": "대기환경 개선", "project": "악취배출업소 기술진단 지원", "amount": 30000.0, "keyword": "악취 기술 진단"}, {"no": 602, "province": "경기도", "city": "오산시청", "dept": "청소자원과", "category": "폐기물 처리 및 자원화", "project": "생활폐기물 무단투기 감시원 운영", "amount": 240000.0, "keyword": "감시단"}, {"no": 603, "province": "경기도", "city": "오산시청", "dept": "", "category": "폐기물 처리 및 자원화", "project": "자원순환센터 악취방지시설 운영 및 보수", "amount": 125000.0, "keyword": "악취"}, {"no": 604, "province": "경기도", "city": "오산시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "의정부시청", "province": "경기도", "total_budget": 624500.0, "budget_items": [{"no": 480, "province": "경기도", "city": "의정부시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 481, "province": "경기도", "city": "의정부시청", "dept": "환경정책과", "category": "환경보전", "project": "민간환경감시단 운영 (수질 및 대기오염원 감시)", "amount": 142500.0, "keyword": "감시단"}, {"no": 482, "province": "경기도", "city": "의정부시청", "dept": "", "category": "수질관리", "project": "중랑천 및 주요 하천 수질 모니터링 시스템 유지관리", "amount": 58000.0, "keyword": "모니터링"}, {"no": 483, "province": "경기도", "city": "의정부시청", "dept": "기후에너지과", "category": "대기환경관리", "project": "대기오염 및 악취 무인 모니터링 시스템 운영", "amount": 45000.0, "keyword": "악취, 모니터링"}, {"no": 484, "province": "경기도", "city": "의정부시청", "dept": "", "category": "악취관리", "project": "배출시설 악취 기술진단 및 방지시설 기술지원", "amount": 40000.0, "keyword": "악취 기술 진단"}, {"no": 485, "province": "경기도", "city": "의정부시청", "dept": "자원순환과", "category": "시설운영", "project": "자원회수시설 악취 및 오염물질 모니터링", "amount": 112000.0, "keyword": "악취, 모니터링"}, {"no": 486, "province": "경기도", "city": "의정부시청", "dept": "도시농업과", "category": "축산관리", "project": "축산악취 개선 사업 (농가 시설 보수 및 약품 지원)", "amount": 215000.0, "keyword": "악취"}, {"no": 487, "province": "경기도", "city": "의정부시청", "dept": "", "category": "축산관리", "project": "축산시설 악취 기술진단 컨설팅", "amount": 12000.0, "keyword": "악취 기술 진단"}, {"no": 488, "province": "경기도", "city": "의정부시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "이천시청", "province": "경기도", "total_budget": 1163000.0, "budget_items": [{"no": 615, "province": "경기도", "city": "이천시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 616, "province": "경기도", "city": "이천시청", "dept": "환경보호과", "category": "대기환경 개선", "project": "대기오염 및 악취 모니터링 시스템 유지관리", "amount": 42000.0, "keyword": "악취, 모니터링"}, {"no": 617, "province": "경기도", "city": "이천시청", "dept": "", "category": "대기환경 개선", "project": "악취배출업소 기술진단 지원", "amount": 30000.0, "keyword": "악취 기술 진단"}, {"no": 618, "province": "경기도", "city": "이천시청", "dept": "축산과", "category": "축산환경개선", "project": "축산악취개선사업 (시설 및 장비 지원)", "amount": 556000.0, "keyword": "악취"}, {"no": 619, "province": "경기도", "city": "이천시청", "dept": "", "category": "축산환경개선", "project": "축산악취측정 ICT 기계장비 설치 및 모니터링", "amount": 60000.0, "keyword": "악취, 모니터링"}, {"no": 620, "province": "경기도", "city": "이천시청", "dept": "자원순환과", "category": "폐기물 관리", "project": "자원관리센터 악취방지시설 운영 및 보수", "amount": 125000.0, "keyword": "악취"}, {"no": 621, "province": "경기도", "city": "이천시청", "dept": "하수과", "category": "하수도 운영", "project": "공공하수도 악취방지시설 설치 및 개선", "amount": 200000.0, "keyword": "악취"}, {"no": 622, "province": "경기도", "city": "이천시청", "dept": "", "category": "하수도 운영", "project": "하수관로 준설 및 모니터링 시스템 운영", "amount": 150000.0, "keyword": "모니터링"}], "contacts": []}, {"city": "파주시청", "province": "경기도", "total_budget": 529400.0, "budget_items": [{"no": 445, "province": "경기도", "city": "파주시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 446, "province": "경기도", "city": "파주시청", "dept": "기후위기대응과", "category": "대기환경개선", "project": "민간환경감시단 운영 (대기오염 및 악취 감시)", "amount": 185400.0, "keyword": "감시단, 악취"}, {"no": 447, "province": "경기도", "city": "파주시청", "dept": "", "category": "악취관리", "project": "악취배출시설 기술진단 및 지도점검", "amount": 45000.0, "keyword": "악취 기술 진단"}, {"no": 448, "province": "경기도", "city": "파주시청", "dept": "자원순환과", "category": "시설운영", "project": "폐기물 처리시설 악취 저감 시설 보수", "amount": 125000.0, "keyword": "악취"}, {"no": 449, "province": "경기도", "city": "파주시청", "dept": "상수도과", "category": "시설관리", "project": "통합관제센터 원격 감시 제어 시스템 유지보수", "amount": 98000.0, "keyword": "관제"}, {"no": 450, "province": "경기도", "city": "파주시청", "dept": "하천관리과", "category": "하천정비", "project": "하천 수질 및 오염원 모니터링 시스템 운영", "amount": 76000.0, "keyword": "모니터링"}, {"no": 451, "province": "경기도", "city": "파주시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "평택시청", "province": "경기도", "total_budget": 1592899.0, "budget_items": [{"no": 489, "province": "경기도", "city": "평택시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 490, "province": "경기도", "city": "평택시청", "dept": "환경지도과", "category": "대기질 적정관리", "project": "악취관리지역 악취실태조사 연구용역", "amount": 200000.0, "keyword": "악취, 모니터링"}, {"no": 491, "province": "경기도", "city": "평택시청", "dept": "", "category": "환경감시 활동 활성화", "project": "악취측정기기 통신요금 및 소모품(포집백) 구입", "amount": 3280.0, "keyword": "악취, 관제"}, {"no": 492, "province": "경기도", "city": "평택시청", "dept": "", "category": "대기오염 환경관리", "project": "스마트 환경관리센터 운영 (통신비 및 장비 유지보수)", "amount": 42000.0, "keyword": "관제"}, {"no": 493, "province": "경기도", "city": "평택시청", "dept": "", "category": "대기오염 환경관리", "project": "미세먼지 불법배출 예방 감시 지원 (감시원 보수 및 운영비)", "amount": 64188.0, "keyword": "감시단"}, {"no": 494, "province": "경기도", "city": "평택시청", "dept": "", "category": "대기오염 환경관리", "project": "미세먼지 알림/대기오염 표출시스템 유지관리", "amount": 97000.0, "keyword": "관제"}, {"no": 495, "province": "경기도", "city": "평택시청", "dept": "", "category": "대기오염 환경관리", "project": "대기오염측정망 유지관리 (부품 구입 및 유지관리비)", "amount": 231000.0, "keyword": "모니터링, 관제"}, {"no": 496, "province": "경기도", "city": "평택시청", "dept": "", "category": "맑고 깨끗한 수질 만들기", "project": "진위천수계 수질총량관리 배출삭감모니터링 및 이행평가", "amount": 81400.0, "keyword": "모니터링"}, {"no": 497, "province": "경기도", "city": "평택시청", "dept": "자원순환과", "category": "폐기물관리", "project": "깨끗한 쓰레기 처리 감시원 운영 (인건비 및 차량 임차)", "amount": 728571.0, "keyword": "감시단"}, {"no": 498, "province": "경기도", "city": "평택시청", "dept": "", "category": "폐기물관리", "project": "폐기물감시단 활동 지원금", "amount": 3840.0, "keyword": "감시단"}, {"no": 499, "province": "경기도", "city": "평택시청", "dept": "생태하천과", "category": "맑고 깨끗한 수질 만들기", "project": "경기도 지하수 보전관리 감시원 운영지원", "amount": 41460.0, "keyword": "감시단"}, {"no": 500, "province": "경기도", "city": "평택시청", "dept": "", "category": "맑고 깨끗한 수질 만들기", "project": "하천 수질모니터링 및 유입하천 오염도 검사", "amount": 45080.0, "keyword": "모니터링"}, {"no": 501, "province": "경기도", "city": "평택시청", "dept": "환경지도과", "category": "환경감시 활동 활성화", "project": "환경감시단 활동 보상금 및 환경기술지원반 운영", "amount": 47880.0, "keyword": "감시단"}, {"no": 502, "province": "경기도", "city": "평택시청", "dept": "", "category": "환경감시 활동 활성화", "project": "읍면동 폐기물 모니터링단 활동 보상금", "amount": 7200.0, "keyword": "감시단, 모니터링"}, {"no": 503, "province": "경기도", "city": "평택시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "포천시청", "province": "경기도", "total_budget": 1647000.0, "budget_items": [{"no": 452, "province": "경기도", "city": "포천시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 453, "province": "경기도", "city": "포천시청", "dept": "기후환경과", "category": "대기환경관리", "project": "민간 환경감시단 운영 (미세먼지 및 악취 감시)", "amount": 210000.0, "keyword": "감시단, 악취"}, {"no": 454, "province": "경기도", "city": "포천시청", "dept": "", "category": "악취관리", "project": "악취 모니터링 시스템 유지관리 및 센서 교체", "amount": 42000.0, "keyword": "악취, 모니터링"}, {"no": 455, "province": "경기도", "city": "포천시청", "dept": "", "category": "악취관리", "project": "소규모 사업장 악취방지시설 설치 지원 및 기술지도", "amount": 600000.0, "keyword": "악취"}, {"no": 456, "province": "경기도", "city": "포천시청", "dept": "", "category": "악취관리", "project": "악취배출시설 악취 기술 진단 (민원다발지역 중심)", "amount": 50000.0, "keyword": "악취 기술 진단"}, {"no": 457, "province": "경기도", "city": "포천시청", "dept": "하수과", "category": "하수처리운영", "project": "공공하수처리시설 악취 기술 진단 (법정진단)", "amount": 85000.0, "keyword": "악취 기술 진단"}, {"no": 458, "province": "경기도", "city": "포천시청", "dept": "", "category": "하수처리운영", "project": "하수관로 악취 저감 시설 설치 및 정비", "amount": 450000.0, "keyword": "악취"}, {"no": 459, "province": "경기도", "city": "포천시청", "dept": "", "category": "하수처리운영", "project": "하수도 시설 통합 관제 시스템 고도화 사업", "amount": 210000.0, "keyword": "관제"}, {"no": 460, "province": "경기도", "city": "포천시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "하남시청", "province": "경기도", "total_budget": 1327500.0, "budget_items": [{"no": 546, "province": "경기도", "city": "하남시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}, {"no": 547, "province": "경기도", "city": "하남시청", "dept": "환경정책과", "category": "대기환경관리", "project": "U-Clean 환경시스템 운영 및 유지보수 (악취 관제)", "amount": 184000.0, "keyword": "관제, 악취"}, {"no": 548, "province": "경기도", "city": "하남시청", "dept": "", "category": "대기환경관리", "project": "악취 무인 모니터링 시스템 교체 및 센서 구입", "amount": 95000.0, "keyword": "악취, 모니터링"}, {"no": 549, "province": "경기도", "city": "하남시청", "dept": "", "category": "환경보전", "project": "민간환경감시단 운영 (산단 및 하천 오염 감시)", "amount": 224500.0, "keyword": "감시단"}, {"no": 550, "province": "경기도", "city": "하남시청", "dept": "", "category": "대기환경관리", "project": "악취배출사업장 악취 기술진단 지원 사업", "amount": 50000.0, "keyword": "악취 기술 진단"}, {"no": 551, "province": "경기도", "city": "하남시청", "dept": "자원순환과", "category": "폐기물관리", "project": "생활폐기물 무단투기 감시단 (인건비 및 운영)", "amount": 340000.0, "keyword": "감시단"}, {"no": 552, "province": "경기도", "city": "하남시청", "dept": "", "category": "시설운영", "project": "폐기물 처리시설 주변 악취 모니터링", "amount": 86000.0, "keyword": "악취, 모니터링"}, {"no": 553, "province": "경기도", "city": "하남시청", "dept": "해양수산과", "category": "해양관리", "project": "해양쓰레기 수거 및 불법행위 감시단 운영", "amount": 135000.0, "keyword": "감시단"}, {"no": 554, "province": "경기도", "city": "하남시청", "dept": "", "category": "해양관리", "project": "어항 및 연안 해수 수질 모니터링 분석", "amount": 38000.0, "keyword": "모니터링"}, {"no": 555, "province": "경기도", "city": "하남시청", "dept": "건설도로하천과", "category": "하천관리", "project": "지방하천 불법점유 및 오염 감시단 (하천지킴이)", "amount": 120000.0, "keyword": "감시단"}, {"no": 556, "province": "경기도", "city": "하남시청", "dept": "", "category": "하천관리", "project": "스마트 하천 수위 및 수질 모니터링 관제 유지보수", "amount": 55000.0, "keyword": "관제, 모니터링"}, {"no": 557, "province": "경기도", "city": "하남시청", "dept": "", "category": "", "project": "", "amount": 0, "keyword": ""}], "contacts": []}, {"city": "화성시청", "province": "경기도", "total_budget": 3977300.0, "budget_items": [{"no": 364, "province": "경기도", "city": "화성시청", "dept": "기후환경정책과", "category": "모니터링", "project": "대기오염 측정망 유지관리 및 교체 (자동측정기 등)", "amount": 284000.0, "keyword": "모니터링, 대기"}, {"no": 365, "province": "경기도", "city": "화성시청", "dept": "환경지도과", "category": "악취 관리", "project": "악취 방지시설 설치 지원 (소규모 사업장 대상)", "amount": 1240000.0, "keyword": "악취"}, {"no": 366, "province": "경기도", "city": "화성시청", "dept": "환경지도과", "category": "모니터링", "project": "실시간 악취 모니터링 시스템 운영 (이동식/고정식)", "amount": 86500.0, "keyword": "악취, 모니터링"}, {"no": 367, "province": "경기도", "city": "화성시청", "dept": "환경지도과", "category": "기술진단", "project": "영세사업장 악취 기술진단 및 컨설팅", "amount": 35000.0, "keyword": "기술 진단"}, {"no": 368, "province": "경기도", "city": "화성시청", "dept": "환경지도과", "category": "감시단", "project": "환경오염행위 감시 및 신고 포상금", "amount": 12000.0, "keyword": "감시단"}, {"no": 369, "province": "경기도", "city": "화성시청", "dept": "물환경생태과", "category": "모니터링", "project": "수질자동측정망 운영 및 유지관리 (TMS 포함)", "amount": 118000.0, "keyword": "모니터링"}, {"no": 370, "province": "경기도", "city": "화성시청", "dept": "물환경생태과", "category": "감시단", "project": "하천 환경 감시단 운영 (수질 오염 행위 감시)", "amount": 94800.0, "keyword": "감시단"}, {"no": 371, "province": "경기도", "city": "화성시청", "dept": "자원순환과", "category": "관제", "project": "폐기물 차량 관제 시스템 및 GPS 단말기 지원", "amount": 28000.0, "keyword": "관제"}, {"no": 372, "province": "경기도", "city": "화성시청", "dept": "자원순환과", "category": "모니터링", "project": "생활폐기물 처리시설 인근 악취 모니터링", "amount": 45000.0, "keyword": "악취, 모니터링"}, {"no": 373, "province": "경기도", "city": "화성시청", "dept": "축산정책과", "category": "악취 관리", "project": "축산악취 개선사업 (공모사업 연계, 정화시설 등)", "amount": 1860000.0, "keyword": "악취"}, {"no": 374, "province": "경기도", "city": "화성시청", "dept": "축산정책과", "category": "모니터링", "project": "축산농가 악취 측정 ICT 기계·장비 설치", "amount": 150000.0, "keyword": "악취, 모니터링"}, {"no": 375, "province": "경기도", "city": "화성시청", "dept": "축산정책과", "category": "기술진단", "project": "축산악취 저감을 위한 전문가 컨설팅 및 진단", "amount": 24000.0, "keyword": "기술 진단"}], "contacts": []}, {"city": "거제시", "province": "경상남도", "total_budget": 963100.0, "budget_items": [{"no": 160, "province": "경상남도", "city": "거제시", "dept": "기후환경과", "category": "모니터링", "project": "대기오염 전광판 및 자동측정소 유지관리", "amount": 124000.0, "keyword": "모니터링, 대기"}, {"no": 161, "province": "경상남도", "city": "거제시", "dept": "기후환경과", "category": "악취 관리", "project": "악취방지시설 설치 지원사업 (소규모 사업장 대상)", "amount": 185000.0, "keyword": "악취"}, {"no": 162, "province": "경상남도", "city": "거제시", "dept": "환경지도과", "category": "모니터링", "project": "이동식 악취 측정 장비 유지보수 및 통신비", "amount": 12600.0, "keyword": "악취, 모니터링"}, {"no": 163, "province": "경상남도", "city": "거제시", "dept": "환경지도과", "category": "감시단", "project": "환경오염행위 신고 포상금 및 야간 감시 활동", "amount": 8500.0, "keyword": "감시단"}, {"no": 164, "province": "경상남도", "city": "거제시", "dept": "환경지도과", "category": "악취 관리", "project": "악취 배출시설 기술진단 및 시료 채취", "amount": 24000.0, "keyword": "악취, 기술 진단"}, {"no": 165, "province": "경상남도", "city": "거제시", "dept": "하수운영과", "category": "모니터링", "project": "공공하수처리시설 수질원격감시체계(TMS) 유지관리", "amount": 210000.0, "keyword": "모니터링"}, {"no": 166, "province": "경상남도", "city": "거제시", "dept": "하수운영과", "category": "관제", "project": "하수도 준설차량 및 폐기물 운반차량 GPS 관제", "amount": 15000.0, "keyword": "관제"}, {"no": 167, "province": "경상남도", "city": "거제시", "dept": "하수운영과", "category": "기술진단", "project": "노후 하수관로 및 처리시설 악취 기술진단 용역", "amount": 85000.0, "keyword": "악취, 기술 진단"}, {"no": 168, "province": "경상남도", "city": "거제시", "dept": "자원순환과", "category": "모니터링", "project": "폐기물 처리시설(소각장 등) 주변 악취 모니터링", "amount": 32000.0, "keyword": "악취, 모니터링"}, {"no": 169, "province": "경상남도", "city": "거제시", "dept": "자원순환과", "category": "관제", "project": "생활폐기물 수집운반 차량 통합 관제 시스템", "amount": 24000.0, "keyword": "관제"}, {"no": 170, "province": "경상남도", "city": "거제시", "dept": "농업기술센터", "category": "악취 관리", "project": "축산악취 저감용 미생물 및 제제 보급", "amount": 145000.0, "keyword": "악취"}, {"no": 171, "province": "경상남도", "city": "거제시", "dept": "(축산과)", "category": "모니터링", "project": "축산농가 ICT 기반 악취 측정 장비 지원", "amount": 98000.0, "keyword": "악취, 모니터링"}], "contacts": [{"dept": "행정복지위원회", "rank": "위원장", "name": "박명옥", "email": "talai123@naver.com", "phone": "010-3566-0563"}, {"dept": "행정복지위원회", "rank": "부위원장", "name": "정명희", "email": "yes9148@hanmail.net", "phone": "010-7858-9148"}, {"dept": "행정복지위원회", "rank": "위원", "name": "윤부원", "email": "younbw3326@naver.com", "phone": "010-3588-0274"}, {"dept": "행정복지위원회", "rank": "위원", "name": "안석봉", "email": "kal99999@naver.com", "phone": "010-4116-4656"}, {"dept": "행정복지위원회", "rank": "위원", "name": "조대용", "email": "yong7269@hanmail.net", "phone": "010-8892-7269"}, {"dept": "행정복지위원회", "rank": "위원", "name": "이태열", "email": "oxon73@naver.com", "phone": "010-3876-8634"}, {"dept": "행정복지위원회", "rank": "위원", "name": "김선민", "email": "firstgeoje@naver.com", "phone": "010-6763-5000"}]}, {"city": "김해시", "province": "경상남도", "total_budget": 388982.0, "budget_items": [{"no": 59, "province": "경상남도", "city": "김해시", "dept": "환경정책과", "category": "수질보전 관리", "project": "악취관제센터 유지보수 관리용역 (시설 상시 관리)", "amount": 62000.0, "keyword": "관제"}, {"no": 60, "province": "경상남도", "city": "김해시", "dept": "환경정책과", "category": "수질보전 관리", "project": "악취관제센터 운영 인부임 (관제 인력 4명 사역)", "amount": 170429.0, "keyword": "관제"}, {"no": 61, "province": "경상남도", "city": "김해시", "dept": "환경정책과", "category": "수질보전 관리", "project": "악취관제센터 모니터링 시스템 전기 및 통신료", "amount": 29700.0, "keyword": "모니터링"}, {"no": 62, "province": "경상남도", "city": "김해시", "dept": "환경정책과", "category": "수질보전 관리", "project": "악취 감시 인부임 (야간 4명, 새벽 2명 등 현장 감시단)", "amount": 115503.0, "keyword": "감시단"}, {"no": 63, "province": "경상남도", "city": "김해시", "dept": "환경정책과", "category": "수질보전 관리", "project": "악취관제센터 소모품 교체 및 시료채취 작업복 구입", "amount": 6350.0, "keyword": "악취"}, {"no": 64, "province": "경상남도", "city": "김해시", "dept": "환경정책과", "category": "수질보전 관리", "project": "가축분뇨 악취제거제 구입 (재료비)", "amount": 5000.0, "keyword": "악취"}], "contacts": [{"dept": "도시건설위원회", "rank": "위원장", "name": "김주섭", "email": "khkjs3378@naver.com", "phone": "010-3576-6506"}, {"dept": "도시건설위원회", "rank": "부위원장", "name": "이철훈", "email": "-", "phone": "010-9033-5033"}, {"dept": "도시건설위원회", "rank": "위원", "name": "송유인", "email": "71syi@naver.com", "phone": "010-3882-0271"}, {"dept": "도시건설위원회", "rank": "위원", "name": "강영수", "email": "soo3128@hanmail.net", "phone": "010-4144-3128"}, {"dept": "도시건설위원회", "rank": "위원", "name": "주정영", "email": "wjddud94@hanmail.net", "phone": "010-8515-7414"}, {"dept": "도시건설위원회", "rank": "위원", "name": "김영서", "email": "workingyoungs88@gmail.com", "phone": "010-6440-3915"}]}, {"city": "밀양시", "province": "경상남도", "total_budget": 527224.0, "budget_items": [{"no": 65, "province": "경상남도", "city": "밀양시", "dept": "환경관리과", "category": "수질보전 관리", "project": "악취관제센터 유지보수 관리용역", "amount": 62000.0, "keyword": "관제"}, {"no": 66, "province": "경상남도", "city": "밀양시", "dept": "환경관리과", "category": "수질보전 관리", "project": "악취관제센터 운영 인부임 (관제 인력 4명 사역)", "amount": 170429.0, "keyword": "관제"}, {"no": 67, "province": "경상남도", "city": "밀양시", "dept": "환경관리과", "category": "수질보전 관리", "project": "악취관제센터 모니터링 시스템 전기 및 통신료", "amount": 29700.0, "keyword": "모니터링"}, {"no": 68, "province": "경상남도", "city": "밀양시", "dept": "환경관리과", "category": "수질보전 관리", "project": "악취 감시 인부임 (야간 및 새벽 감시원 운영) +2", "amount": 115503.0, "keyword": "감시단"}, {"no": 69, "province": "경상남도", "city": "밀양시", "dept": "환경관리과", "category": "대기보전", "project": "악취 시료채취 백 구입", "amount": 1260.0, "keyword": "악취"}, {"no": 70, "province": "경상남도", "city": "밀양시", "dept": "환경관리과", "category": "수질보전 관리", "project": "가축분뇨 악취제거제 구입", "amount": 5000.0, "keyword": "악취"}, {"no": 71, "province": "경상남도", "city": "밀양시", "dept": "환경관리과", "category": "수질보전 관리", "project": "가축분뇨공공처리시설 사후환경영향조사 용역", "amount": 45811.0, "keyword": "모니터링"}, {"no": 72, "province": "경상남도", "city": "밀양시", "dept": "상하수도과", "category": "하수도관리", "project": "공공하수처리시설 (주기적)기술진단비", "amount": 50000.0, "keyword": "악취 기술 진단"}, {"no": 73, "province": "경상남도", "city": "밀양시", "dept": "축산과", "category": "가축방역사업", "project": "축산차량등록제(GPS) 운영 지원", "amount": 47521.0, "keyword": "관제"}], "contacts": [{"dept": "산업건설위원회", "rank": "위원장", "name": "조영도", "email": "youngdo-jo@hanmail.net", "phone": "359-6209"}]}, {"city": "사천시", "province": "경상남도", "total_budget": 457876.0, "budget_items": [{"no": 92, "province": "경상남도", "city": "사천시", "dept": "환경보호과", "category": "환경정책", "project": "무인악취포집기 공공요금 및 악취모니터링시스템 유지보수 +2", "amount": 4600.0, "keyword": "모니터링"}, {"no": 93, "province": "경상남도", "city": "사천시", "dept": "환경보호과", "category": "기후대응", "project": "대기오염측정망 및 무인악취포집장치 전용회선료", "amount": 6360.0, "keyword": "모니터링"}, {"no": 94, "province": "경상남도", "city": "사천시", "dept": "환경보호과", "category": "기후대응", "project": "자동악취포집기 구입 (자산취득비)", "amount": 20000.0, "keyword": "악취"}, {"no": 95, "province": "경상남도", "city": "사천시", "dept": "환경보호과", "category": "수질보전", "project": "악취측정차량 유지관리비, 유류비 및 통신비 +1", "amount": 13416.0, "keyword": "관제"}, {"no": 96, "province": "경상남도", "city": "사천시", "dept": "농축산과", "category": "축산경쟁력강화", "project": "축산농가 악취방지 개선 및 가축분뇨 수분조절재 지원 +2", "amount": 113500.0, "keyword": "악취"}, {"no": 97, "province": "경상남도", "city": "사천시", "dept": "농축산과", "category": "축산경쟁력강화", "project": "축산농가 악취방지 개선(자체사업) +2", "amount": 150000.0, "keyword": "악취"}, {"no": 98, "province": "경상남도", "city": "사천시", "dept": "환경보호과", "category": "수질보전", "project": "폐수관로 기술진단 용역 (오폐수처리시설 관리) +1", "amount": 100000.0, "keyword": "악취 기술 진단"}, {"no": 99, "province": "경상남도", "city": "사천시", "dept": "상하수도사업소", "category": "하수도 수질관리", "project": "공공하수처리시설 (주기적) 기술진단비 (전출금 내 포함) +1", "amount": 50000.0, "keyword": "악취 기술 진단"}], "contacts": [{"dept": "건설항공위원회", "rank": "위원장", "name": "강명수", "email": "skms1001s@naver.com", "phone": "010-2393-8756"}, {"dept": "건설항공위원회", "rank": "부위원장", "name": "박병준", "email": "junni4000@hanmail.net", "phone": "010-8525-6315"}, {"dept": "건설항공위원회", "rank": "의원", "name": "박정웅", "email": "79djpark@naver.com", "phone": "010-7197-3179"}, {"dept": "건설항공위원회", "rank": "의원", "name": "윤형근", "email": "yhg100700@naver.com", "phone": "010-4326-2968"}, {"dept": "건설항공위원회", "rank": "의원", "name": "정서연", "email": "jsy3428hh@naver.com", "phone": "010-5716-3428"}, {"dept": "건설항공위원회", "rank": "의원", "name": "진배근", "email": "jjj12222@daum.net", "phone": "010-2858-3759"}]}, {"city": "양산시", "province": "경상남도", "total_budget": 582007.0, "budget_items": [{"no": 132, "province": "경상남도", "city": "양산시", "dept": "기후환경과", "category": "대기환경개선", "project": "악취통합관제센터 운영 (기간제근로자 보수 및 운영비) +1", "amount": 339147.0, "keyword": "악취, 관제"}, {"no": 133, "province": "경상남도", "city": "양산시", "dept": "기후환경과", "category": "대기환경개선", "project": "악취배출업소 지도 (시료채취 및 지도단속 시책추진비) +1", "amount": 68640.0, "keyword": "악취"}, {"no": 134, "province": "경상남도", "city": "양산시", "dept": "기후환경과", "category": "대기환경개선", "project": "악취모니터링 요원 실비보상 +1", "amount": 2400.0, "keyword": "악취, 모니터링"}, {"no": 135, "province": "경상남도", "city": "양산시", "dept": "기후환경과", "category": "대기환경개선", "project": "휴대용 복합악취 측정기 및 시료채취기 구입 +1", "amount": 6900.0, "keyword": "악취"}, {"no": 136, "province": "경상남도", "city": "양산시", "dept": "기후환경과", "category": "대기환경개선", "project": "미세먼지 발생 불법행위 조사 및 감시 (감시원 보수 및 운영비) +3", "amount": 130000.0, "keyword": "감시단"}, {"no": 137, "province": "경상남도", "city": "양산시", "dept": "자원순환과", "category": "쾌적한 생활환경", "project": "폐기물감시단 운영 (활동지원금) +3", "amount": 3840.0, "keyword": "감시단"}, {"no": 138, "province": "경상남도", "city": "양산시", "dept": "자원순환과", "category": "자원순환 자립기반", "project": "폐기물처리시설 친환경 전환 연구용역", "amount": 21000.0, "keyword": "기술 진단"}, {"no": 139, "province": "경상남도", "city": "양산시", "dept": "수질관리과", "category": "수질환경 개선", "project": "하천 수질모니터링 +2", "amount": 10080.0, "keyword": "모니터링"}], "contacts": [{"dept": "도시건설위원회", "rank": "위원장", "name": "김판조", "email": "kp0641@daum.net", "phone": "010-3553-2151"}, {"dept": "도시건설위원회", "rank": "부위원장", "name": "성용근", "email": "jaeho2379@daum.net", "phone": "010-9307-2379"}, {"dept": "도시건설위원회", "rank": "위원", "name": "박일배", "email": "ilbae2200@naver.com", "phone": "010-3594-1046"}, {"dept": "도시건설위원회", "rank": "위원", "name": "이기준", "email": "921603@hanmail.net", "phone": "010-4581-5996"}, {"dept": "도시건설위원회", "rank": "위원", "name": "정숙남", "email": "jsn1969@naver.com", "phone": "010-4447-6800"}, {"dept": "도시건설위원회", "rank": "위원", "name": "신재향", "email": "daham70@hanmail.net", "phone": "010-4874-1262"}, {"dept": "도시건설위원회", "rank": "위원", "name": "김지원", "email": "k1120518@naver.com", "phone": "010-3578-3430"}, {"dept": "도시건설위원회", "rank": "위원", "name": "이묘배", "email": "w_92@naver.com", "phone": "010-3891-0034"}, {"dept": "도시건설위원회", "rank": "위원", "name": "정성훈", "email": "sunghun0906@naver.com", "phone": "010-4663-2022"}]}, {"city": "진주시", "province": "경상남도", "total_budget": 967120.0, "budget_items": [{"no": 82, "province": "경상남도", "city": "진주시", "dept": "기후대기과", "category": "", "project": "악취방지시스템 유지관리 (오보 및 산단 모니터링)", "amount": 48000.0, "keyword": "악취, 모니터링"}, {"no": 83, "province": "경상남도", "city": "진주시", "dept": "기후대기과", "category": "", "project": "대기오염측정망 및 전광판 운영 관리", "amount": 102120.0, "keyword": "모니터링, 대기"}, {"no": 84, "province": "경상남도", "city": "진주시", "dept": "기후대기과", "category": "", "project": "미세먼지 불법배출 민간감시단 운영", "amount": 175000.0, "keyword": "감시단, 미세먼지"}, {"no": 85, "province": "경상남도", "city": "진주시", "dept": "기후대기과", "category": "", "project": "드론 활용 환경오염 모니터링 용역 (입체적 감시)", "amount": 25000.0, "keyword": "관제, 모니터링"}, {"no": 86, "province": "경상남도", "city": "진주시", "dept": "기후대기과", "category": "", "project": "소규모 사업장 방지시설 설치 지원 (악취 저감 포함)", "amount": 360000.0, "keyword": "악취, 방지시설"}, {"no": 87, "province": "경상남도", "city": "진주시", "dept": "환경정책과", "category": "", "project": "수질자동측정기기(TMS) 유지관리 지원", "amount": 45000.0, "keyword": "모니터링, TMS"}, {"no": 88, "province": "경상남도", "city": "진주시", "dept": "환경정책과", "category": "", "project": "공공하수처리시설 악취 기술진단 용역 (하수과 협업)", "amount": 50000.0, "keyword": "악취, 기술진단"}, {"no": 89, "province": "경상남도", "city": "진주시", "dept": "환경정책과", "category": "", "project": "야생동물 보호 및 불법거동 민간감시원 운영", "amount": 35000.0, "keyword": "감시단"}, {"no": 90, "province": "경상남도", "city": "진주시", "dept": "산림정원과", "category": "", "project": "산불방지 대책본부 및 조망형 CCTV 유지관리", "amount": 42000.0, "keyword": "관제, 모니터링"}, {"no": 91, "province": "경상남도", "city": "진주시", "dept": "산림정원과", "category": "", "project": "산림 병해충 예찰·방제단 및 감시 활동", "amount": 85000.0, "keyword": "감시단, 모니터링"}], "contacts": [{"dept": "도시환경위원회", "rank": "위원장", "name": "강묘영", "email": "-", "phone": "055-749-5055"}, {"dept": "도시환경위원회", "rank": "부위원장", "name": "최민국", "email": "-", "phone": "055-749-3684"}, {"dept": "도시환경위원회", "rank": "위원", "name": "강진철", "email": "-", "phone": "055-749-3692"}, {"dept": "도시환경위원회", "rank": "위원", "name": "박종규", "email": "-", "phone": "055-749-5051"}, {"dept": "도시환경위원회", "rank": "위원", "name": "서정인", "email": "-", "phone": "055-749-3694"}, {"dept": "도시환경위원회", "rank": "위원", "name": "신현국", "email": "-", "phone": "055-749-3693"}, {"dept": "도시환경위원회", "rank": "위원", "name": "이규", "email": "-", "phone": "055-749-3691"}]}, {"city": "창원시", "province": "경상남도", "total_budget": 408600.0, "budget_items": [{"no": 74, "province": "경상남도", "city": "창원시", "dept": "기후대기과", "category": "대기관리", "project": "실시간 악취감시시스템 유지보수 (상시 모니터링 체계) +1", "amount": 90000.0, "keyword": "모니터링"}, {"no": 75, "province": "경상남도", "city": "창원시", "dept": "기후대기과", "category": "대기관리", "project": "창원산단 악취관리지역 악취실태 조사 용역", "amount": 65000.0, "keyword": "악취"}, {"no": 76, "province": "경상남도", "city": "창원시", "dept": "기후대기과", "category": "대기관리", "project": "실시간 악취감시시스템 운영 전기요금 및 무선통신료", "amount": 14400.0, "keyword": "모니터링"}, {"no": 77, "province": "경상남도", "city": "창원시", "dept": "기후대기과", "category": "대기관리", "project": "악취, 빛공해, 대기오염물질 측정기기 유지관리 ", "amount": 6000.0, "keyword": "모니터링"}, {"no": 78, "province": "경상남도", "city": "창원시", "dept": "기후대기과", "category": "대기관리", "project": "악취측정 시료채취백 구입", "amount": 1200.0, "keyword": "악취"}, {"no": 79, "province": "경상남도", "city": "창원시", "dept": "자원순환과", "category": "자원재활용", "project": "창원재활용종합단지 악취방지 시설 기본 및 실시설계", "amount": 50000.0, "keyword": "악취"}, {"no": 80, "province": "경상남도", "city": "창원시", "dept": "환경정책과", "category": "수질관리", "project": "관내 하천 호소 수질환경 조사분석 용역 (수질 모니터링)", "amount": 22000.0, "keyword": "모니터링"}, {"no": 81, "province": "경상남도", "city": "창원시", "dept": "하수운영과", "category": "분뇨전처리시설운영", "project": "분뇨 및 슬러지 악취저감시설 미생물접촉 여재 보충", "amount": 160000.0, "keyword": "악취"}], "contacts": [{"dept": "문화환경도시위원회", "rank": "위원장", "name": "정순욱", "email": "jsu2566@hanmail.net", "phone": "225-5070"}, {"dept": "문화환경도시위원회", "rank": "부위원장", "name": "강창석", "email": "kcs9878@naver.com", "phone": "225-5143"}, {"dept": "문화환경도시위원회", "rank": "위원", "name": "한은정", "email": "haneun2227@gmail.com", "phone": "225-5147"}, {"dept": "문화환경도시위원회", "rank": "위원", "name": "정길상", "email": "gilsang8284@daum.net", "phone": "225-5142"}, {"dept": "문화환경도시위원회", "rank": "위원", "name": "김경수", "email": "kyoungsoo3160@hanmail.net", "phone": "225-5146"}, {"dept": "문화환경도시위원회", "rank": "위원", "name": "구점득", "email": "01020068283@hanmail.net", "phone": "225-5144"}, {"dept": "문화환경도시위원회", "rank": "위원", "name": "박해정", "email": "phj2067@hanmail.net", "phone": "225-5152"}, {"dept": "문화환경도시위원회", "rank": "위원", "name": "김남수", "email": "yeli883@gmail.com", "phone": "225-5141"}, {"dept": "문화환경도시위원회", "rank": "위원", "name": "김혜란", "email": "khl4199@hanmail.net", "phone": "225-5145"}, {"dept": "문화환경도시위원회", "rank": "위원", "name": "박승엽", "email": "extreme9kr@naver.com", "phone": "225-5020"}, {"dept": "문화환경도시위원회", "rank": "위원", "name": "이원", "email": "leewj8080@naver.com", "phone": "225-5148"}]}, {"city": "통영시", "province": "경상남도", "total_budget": 1259676.0, "budget_items": [{"no": 100, "province": "경상남도", "city": "통영시", "dept": "환경과", "category": "모니터링", "project": "통영시 도시생태현황지도 작성 연구 용역", "amount": 180000.0, "keyword": ""}, {"no": 101, "province": "경상남도", "city": "통영시", "dept": "환경과", "category": "관제", "project": "안정국가산단 공공폐수처리시설 TMS 관리용역", "amount": 43000.0, "keyword": ""}, {"no": 102, "province": "경상남도", "city": "통영시", "dept": "환경과", "category": "감시단", "project": "쾌적한 환경조성 및 민관 합동 감시체계 구축", "amount": 67600.0, "keyword": ""}, {"no": 103, "province": "경상남도", "city": "통영시", "dept": "자원순환과", "category": "모니터링", "project": "사후환경영향조사 (광역소각시설 등)", "amount": 375000.0, "keyword": ""}, {"no": 104, "province": "경상남도", "city": "통영시", "dept": "상하수도과", "category": "관제", "project": "TMS(원격감시시스템) 유지관리 및 정도검사", "amount": 92080.0, "keyword": ""}, {"no": 105, "province": "경상남도", "city": "통영시", "dept": "상하수도과", "category": "기술진단", "project": "분뇨처리시설 기술진단", "amount": 74492.0, "keyword": ""}, {"no": 106, "province": "경상남도", "city": "통영시", "dept": "상하수도과", "category": "기술진단", "project": "하수처리시설 및 관로 기술진단용역", "amount": 321254.0, "keyword": ""}, {"no": 107, "province": "경상남도", "city": "통영시", "dept": "상하수도과", "category": "악취", "project": "하수처리장 부지경계선 악취검사", "amount": 4000.0, "keyword": ""}, {"no": 108, "province": "경상남도", "city": "통영시", "dept": "농축산과", "category": "악취", "project": "축산농가 악취방지 개선사업", "amount": 2250.0, "keyword": ""}, {"no": 109, "province": "경상남도", "city": "통영시", "dept": "농축산과", "category": "악취", "project": "축사시설 환경 개선사업", "amount": 100000.0, "keyword": ""}], "contacts": [{"dept": "산업건설위원회회", "rank": "위원장", "name": "노성진", "email": "r010237@naver.com", "phone": "010-3495-5598"}, {"dept": "산업건설위원회회", "rank": "부위원장", "name": "박상준", "email": "psj220601@naver.com", "phone": "010-8833-4762"}, {"dept": "산업건설위원회회", "rank": "의원", "name": "김미옥", "email": "miokella@hanmail.net", "phone": "010-4877-9955"}, {"dept": "산업건설위원회회", "rank": "의원", "name": "김혜경", "email": "kj692320999@hanmail.net", "phone": "010-7592-3209"}, {"dept": "산업건설위원회회", "rank": "의원", "name": "전병일", "email": "jbi5670@naver.com", "phone": "010-6255-5670"}, {"dept": "산업건설위원회회", "rank": "의원", "name": "최미선", "email": "chomsn0824@naver.com", "phone": "010-3845-3033"}]}, {"city": "경산시", "province": "경상북도", "total_budget": 20260.0, "budget_items": [{"no": 52, "province": "경상북도", "city": "경산시", "dept": "환경과", "category": "환경지도관리", "project": "악취 모니터링 시스템 유지관리 (3,000,000원 * 3대 * 12월) ", "amount": 12000.0, "keyword": "모니터링"}, {"no": 53, "province": "경상북도", "city": "경산시", "dept": "환경과", "category": "환경지도관리", "project": "악취 모니터링 시스템 운영 통신요금 (100,000원 * 12월) ", "amount": 1200.0, "keyword": "모니터링"}, {"no": 54, "province": "경상북도", "city": "경산시", "dept": "환경과", "category": "환경보전관리", "project": "악취 측정장비 검사 수수료 (기기 성능 유지 및 정도 검사)", "amount": 540.0, "keyword": "악취"}, {"no": 55, "province": "경상북도", "city": "경산시", "dept": "환경과", "category": "환경보전관리", "project": "악취 시료 채취용 알루미늄팩 구입 (22,500원 * 100개) ", "amount": 2250.0, "keyword": "악취"}, {"no": 56, "province": "경상북도", "city": "경산시", "dept": "환경과", "category": "환경보전관리", "project": "악취 측정장비 소모품(흡입관 등) 구입", "amount": 270.0, "keyword": "악취"}, {"no": 57, "province": "경상북도", "city": "경산시", "dept": "환경과", "category": "환경보전관리", "project": "악취 측정장비 구입 (현장 단속용 신규 장비 확보)", "amount": 3000.0, "keyword": "악취"}, {"no": 58, "province": "경상북도", "city": "경산시", "dept": "자원순환과", "category": "폐기물 처리", "project": "환경관리원 근태관리시스템 유지비 (인력 관제) +1", "amount": 1000.0, "keyword": "관제"}], "contacts": [{"dept": "산업건설위원회", "rank": "위원장", "name": "박미옥", "email": "pmo6779@hanmail.net", "phone": "810-5877"}, {"dept": "산업건설위원회", "rank": "부위원장", "name": "강수명", "email": "-", "phone": "810-5878"}, {"dept": "산업건설위원회", "rank": "위원", "name": "김상호", "email": "shkim9576@hanmail.net", "phone": "810-5886"}, {"dept": "산업건설위원회", "rank": "위원", "name": "김인수", "email": "kiminsu7273@naver.com", "phone": "810-5885"}, {"dept": "산업건설위원회", "rank": "위원", "name": "손말남", "email": "sonmn07@naver.com", "phone": "810-5884"}, {"dept": "산업건설위원회", "rank": "위원", "name": "윤기현", "email": "doil903@hanmail.net", "phone": "810-5882"}, {"dept": "산업건설위원회", "rank": "위원", "name": "이경", "email": "walter0319@naver.com", "phone": "810-5873"}]}, {"city": "경주시", "province": "경상북도", "total_budget": 241480.0, "budget_items": [{"no": 46, "province": "경상북도", "city": "경주시", "dept": "축산정책과", "category": "친환경 축산업 육성", "project": "축사악취저감시설 지원 (시설 설치 지원 등)", "amount": 90000.0, "keyword": "악취"}, {"no": 47, "province": "경상북도", "city": "경주시", "dept": "축산정책과", "category": "친환경 축산업 육성", "project": "친환경 악취저감제 지원 (축사 악취 제거제 구입)", "amount": 28000.0, "keyword": "악취"}, {"no": 48, "province": "경상북도", "city": "경주시", "dept": "환경정책과", "category": "생활환경관리", "project": "악취모니터링 시스템 유지관리 (시스템 운영 및 관리)", "amount": 20000.0, "keyword": "모니터링"}, {"no": 49, "province": "경상북도", "city": "경주시", "dept": "환경정책과", "category": "생활환경관리", "project": "악취배출사업장 악취시료 위탁 측정비 (오염도 분석)", "amount": 6480.0, "keyword": "악취"}, {"no": 50, "province": "경상북도", "city": "경주시", "dept": "환경정책과", "category": "생활환경관리", "project": "이동식 악취측정기 유지보수 (현장 대응 장비 관리)", "amount": 1000.0, "keyword": "악취"}, {"no": 51, "province": "경상북도", "city": "경주시", "dept": "환경정책과", "category": "생활환경관리", "project": "대기오염자동측정망 유지관리 (실시간 대기질 모니터링)", "amount": 96000.0, "keyword": "모니터링"}], "contacts": [{"dept": "문화도시위원회", "rank": "위원장", "name": "박광호", "email": "hana7437111@hanmail.net", "phone": "054-779-6862"}, {"dept": "문화도시위원회", "rank": "부위원장", "name": "정성룡", "email": "jj002x@nate.com", "phone": "054-779-6866"}, {"dept": "문화도시위원회", "rank": "위원", "name": "최재필", "email": "kopiri4150@hanmail.net", "phone": "054-779-6860"}, {"dept": "문화도시위원회", "rank": "위원", "name": "임활", "email": "heemangkj@naver.com", "phone": "054-779-6855"}, {"dept": "문화도시위원회", "rank": "위원", "name": "이진락", "email": "leejinrak@hanmail.net", "phone": "054-779-6869"}, {"dept": "문화도시위원회", "rank": "위원", "name": "김종우", "email": "kjw6508@hanmail.net", "phone": "054-779-6865"}, {"dept": "문화도시위원회", "rank": "위원", "name": "이강희", "email": "agpiano@naver.com", "phone": "054-779-6868"}]}, {"city": "구미시", "province": "경상북도", "total_budget": 257480.0, "budget_items": [{"no": 7, "province": "경상북도", "city": "구미시", "dept": "환경관리과", "category": "생활환경안전관리", "project": "악취모니터링시스템 유지관리 용역 (시스템 상시 운영) +2", "amount": 13200.0, "keyword": "모니터링"}, {"no": 8, "province": "경상북도", "city": "구미시", "dept": "환경관리과", "category": "생활환경안전관리", "project": "복합 및 지정악취시료 검사수수료 (악취 분석 의뢰) +2", "amount": 16200.0, "keyword": "악취"}, {"no": 9, "province": "경상북도", "city": "구미시", "dept": "환경관리과", "category": "생활환경안전관리", "project": "무인악취포집기 CDMA 통신료 및 전기요금 +2", "amount": 1344.0, "keyword": "모니터링"}, {"no": 10, "province": "경상북도", "city": "구미시", "dept": "환경관리과", "category": "생활환경안전관리", "project": "악취포집기 및 소음 측정장비 유지비 +2", "amount": 20000.0, "keyword": "악취"}, {"no": 11, "province": "경상북도", "city": "구미시", "dept": "환경정책과", "category": "청정대기환경보전", "project": "대기오염측정망 및 전광판 유지보수 +2", "amount": 195000.0, "keyword": "모니터링"}, {"no": 12, "province": "경상북도", "city": "구미시", "dept": "환경정책과", "category": "청정대기환경보전", "project": "배출가스 5등급차량 운행제한 단속시스템 유지보수 +2", "amount": 11736.0, "keyword": "관제"}], "contacts": [{"dept": "문화도시위원회", "rank": "위원장", "name": "김낙관", "email": "kng3801@hanmail.net", "phone": "054-480-6453"}, {"dept": "문화도시위원회", "rank": "부위원장", "name": "정지원", "email": "jjw6289@naver.com", "phone": "054-480-6462"}, {"dept": "문화도시위원회", "rank": "위원", "name": "김원섭", "email": "kws9111@gmail.com", "phone": "054-480-6460"}, {"dept": "문화도시위원회", "rank": "위원", "name": "김춘남", "email": "bbb3360@hanmail.net", "phone": "054-480-6466"}, {"dept": "문화도시위원회", "rank": "위원", "name": "소진혁", "email": "sojo48@daum.net", "phone": "054-480-6463"}, {"dept": "문화도시위원회", "rank": "위원", "name": "신용하", "email": "dragon-ha@hanmail.net", "phone": "054-480-6475"}, {"dept": "문화도시위원회", "rank": "위원", "name": "양진오", "email": "db6363@hanmail.net", "phone": "054-480-6402"}, {"dept": "문화도시위원회", "rank": "위원", "name": "장세구", "email": "segoo1@daum.net", "phone": "054-480-6471"}]}, {"city": "김천시", "province": "경상북도", "total_budget": 250000.0, "budget_items": [{"no": 13, "province": "경상북도", "city": "김천시", "dept": "상하수도과", "category": "상수도 현대화", "project": "마을상수도 기술진단 (악취 등 환경 요인 정밀 진단)", "amount": 150000.0, "keyword": "악취 기술 진단"}, {"no": 14, "province": "경상북도", "city": "김천시", "dept": "환경위생과", "category": "환경오염 관리", "project": "악취측정기 정도검사 및 오염도 위탁 검사 수수료", "amount": 1400.0, "keyword": "악취"}, {"no": 15, "province": "경상북도", "city": "김천시", "dept": "환경위생과", "category": "친환경 수계관리", "project": "무인악취포집기 통신요금 (축산폐수관리 모니터링)", "amount": 600.0, "keyword": "모니터링"}, {"no": 16, "province": "경상북도", "city": "김천시", "dept": "환경위생과", "category": "대기환경 개선", "project": "대기오염측정망 및 중금속측정망 관리용역비", "amount": 98000.0, "keyword": "모니터링"}], "contacts": [{"dept": "문화도시위원회", "rank": "위원장", "name": "이상욱", "email": "hobak6619@naver.com", "phone": "010-4362-1050"}, {"dept": "문화도시위원회", "rank": "부위원장", "name": "윤영수", "email": "0su6448@naver.com", "phone": "010-3531-6448"}, {"dept": "문화도시위원회", "rank": "위원", "name": "김석조", "email": "ds5rez@naver.com", "phone": "010-3507-8636"}, {"dept": "문화도시위원회", "rank": "위원", "name": "박근혜", "email": "pgh9393@naver.com", "phone": "010-9289-9393"}, {"dept": "문화도시위원회", "rank": "위원", "name": "박대하", "email": "pdh6734@hanmail.net", "phone": "010-3531-6734"}, {"dept": "문화도시위원회", "rank": "위원", "name": "오세길", "email": "jy5519@hanmail.net", "phone": "010-3814-9909"}, {"dept": "문화도시위원회", "rank": "위원", "name": "우지연", "email": "wooji2761@naver.com", "phone": "010-6424-2761"}, {"dept": "문화도시위원회", "rank": "위원", "name": "이복상", "email": "lbs1671@naver.com", "phone": "010-3546-1671"}, {"dept": "문화도시위원회", "rank": "위원", "name": "이승우", "email": "honda8001@daum.net", "phone": "010-9470-8001"}]}, {"city": "문경시", "province": "경상북도", "total_budget": 336910.0, "budget_items": [{"no": 17, "province": "경상북도", "city": "문경시", "dept": "유통축산과", "category": "축산환경 개선", "project": "가축분뇨자원화시설 신규 악취방지시설 실시설계", "amount": 100000.0, "keyword": "악취"}, {"no": 18, "province": "경상북도", "city": "문경시", "dept": "유통축산과", "category": "축산환경 개선", "project": "친환경악취저감제 지원 (1,371포 지원)", "amount": 13710.0, "keyword": "악취"}, {"no": 19, "province": "경상북도", "city": "문경시", "dept": "유통축산과", "category": "축산환경 개선", "project": "무인악취포집기 통신요금", "amount": 600.0, "keyword": "모니터링"}, {"no": 20, "province": "경상북도", "city": "문경시", "dept": "유통축산과", "category": "가축방역", "project": "축산차량 GPS 통신요금 납부 (차량 위치 관제)", "amount": 240.0, "keyword": "관제"}, {"no": 21, "province": "경상북도", "city": "문경시", "dept": "환경보호과", "category": "폐기물 자원화", "project": "쓰레기 불법투기 무인단속 장비 유지 보수비", "amount": 20000.0, "keyword": "관제"}, {"no": 22, "province": "경상북도", "city": "문경시", "dept": "환경보호과", "category": "대기오염 관리", "project": "자동악취포집기 구입 (신규 장비 확보)", "amount": 20000.0, "keyword": "악취"}, {"no": 23, "province": "경상북도", "city": "문경시", "dept": "환경보호과", "category": "대기오염 관리", "project": "대기오염측정망 및 무인악취포집장치 전용회선료", "amount": 6360.0, "keyword": "모니터링"}, {"no": 24, "province": "경상북도", "city": "문경시", "dept": "환경보호과", "category": "수질오염 예방", "project": "보조지하수측정망 운영 (지하수 수질 모니터링)", "amount": 168000.0, "keyword": "모니터링"}, {"no": 25, "province": "경상북도", "city": "문경시", "dept": "상하수도사업소", "category": "마을상수도 관리", "project": "스마트통합관리시스템 통신요금 (실시간 관리 모니터링)", "amount": 8000.0, "keyword": "모니터링"}], "contacts": [{"dept": "산업건설위원회회", "rank": "위원장", "name": "박춘남", "email": "hanggee11@naver.com", "phone": "-"}, {"dept": "산업건설위원회회", "rank": "부위원장", "name": "김경환", "email": "kiung0707@naver.com", "phone": "-"}, {"dept": "산업건설위원회회", "rank": "위원", "name": "서정식", "email": "bright6142@naver.com", "phone": "-"}, {"dept": "산업건설위원회회", "rank": "위원", "name": "신성호", "email": "seetec2002@hanmail.net", "phone": "-"}]}, {"city": "상주시", "province": "경상북도", "total_budget": 482675.0, "budget_items": [{"no": 147, "province": "경상북도", "city": "상주시", "dept": "환경관리과", "category": "악취 관리", "project": "무인악취포집기 센서 교체 (암모니아, 복합악취 MOS 각 6개) ", "amount": 26400.0, "keyword": "악취"}, {"no": 148, "province": "경상북도", "city": "상주시", "dept": "하수도사업소", "category": "모니터링", "project": "무인 악취 측정 및 자동 포집기 운영 (통신 및 전기요금, 유지관리) +1", "amount": 5040.0, "keyword": "악취, 모니터링"}, {"no": 149, "province": "경상북도", "city": "상주시", "dept": "하수도사업소", "category": "모니터링", "project": "악취 측정 모니터링 유지관리 (1대)", "amount": 500.0, "keyword": "모니터링"}, {"no": 150, "province": "경상북도", "city": "상주시", "dept": "하수도사업소", "category": "모니터링", "project": "악취 측정 및 모니터링 통신·전기요금 +1", "amount": 180.0, "keyword": "모니터링"}, {"no": 151, "province": "경상북도", "city": "상주시", "dept": "하수도사업소", "category": "감시단", "project": "환경감시단 운영 인부임 (배출시설, 폐기물, 산업시설 점검 등) +1", "amount": 73182.0, "keyword": "감시단"}, {"no": 152, "province": "경상북도", "city": "상주시", "dept": "하수도사업소", "category": "감시단", "project": "화동농공단지 환경감시원 운영 인부임 +1", "amount": 8823.0, "keyword": "감시단"}, {"no": 153, "province": "경상북도", "city": "상주시", "dept": "하수도사업소", "category": "악취 관리", "project": "악취 채취백 구입 (35,000원 * 70개) ", "amount": 2450.0, "keyword": "악취"}, {"no": 154, "province": "경상북도", "city": "상주시", "dept": "하수도사업소", "category": "관제", "project": "청소차량 관제 시스템 사용료 (15,000원 * 25대 * 12월) ", "amount": 4500.0, "keyword": "관제"}, {"no": 155, "province": "경상북도", "city": "상주시", "dept": "하수도사업소", "category": "모니터링", "project": "북천 생태하천 복원사업 사후모니터링 (5차)", "amount": 22000.0, "keyword": "모니터링"}, {"no": 156, "province": "경상북도", "city": "상주시", "dept": "하수도사업소", "category": "모니터링", "project": "공공하수처리시설 수질원격감시 TMS 유지관리 용역", "amount": 260000.0, "keyword": "모니터링"}, {"no": 157, "province": "경상북도", "city": "상주시", "dept": "축산과", "category": "악취 관리", "project": "축산악취개선 사업계획서 제작 및 협의체 운영", "amount": 4000.0, "keyword": "악취"}, {"no": 158, "province": "경상북도", "city": "상주시", "dept": "축산과", "category": "악취 관리", "project": "친환경악취저감제 지원", "amount": 15600.0, "keyword": "악취"}, {"no": 159, "province": "경상북도", "city": "상주시", "dept": "축산과", "category": "악취 관리", "project": "축사악취저감시설 지원(가축음용수처리기)", "amount": 60000.0, "keyword": "악취"}], "contacts": [{"dept": "산업건설위원회회", "rank": "위원장", "name": "강효구", "email": "hyogoo2135@naver.com", "phone": "010-3549-3068"}, {"dept": "산업건설위원회회", "rank": "부위원장", "name": "정석용", "email": "sadojion@naver.com", "phone": "010-3807-5748"}, {"dept": "산업건설위원회회", "rank": "위원", "name": "안창수", "email": "dejang00@hanmail.net", "phone": "010-3508-3002"}, {"dept": "산업건설위원회회", "rank": "위원", "name": "강경모", "email": "k2mo1201@hanmail.net", "phone": "010-3535-1542"}, {"dept": "산업건설위원회회", "rank": "위원", "name": "정길수", "email": "dd404@hanmail.net", "phone": "010-5140-6536"}, {"dept": "산업건설위원회회", "rank": "위원", "name": "박광덕", "email": "pk0103508@naver.com", "phone": "010-3508-2944"}, {"dept": "산업건설위원회회", "rank": "위원", "name": "성성호", "email": "sink1119@naver.com", "phone": "010-6506-5611"}, {"dept": "산업건설위원회회", "rank": "위원", "name": "한구홍", "email": "lkkkkk541@naver.com", "phone": "010-3421-5007"}]}, {"city": "안동시", "province": "경상북도", "total_budget": 180803.0, "budget_items": [{"no": 1, "province": "경상북도", "city": "안동시", "dept": "환경관리과", "category": "대기오염관리", "project": "배출가스 5등급 차량 운행제한 단속시스템 유지관리비", "amount": 20000.0, "keyword": "관제"}, {"no": 2, "province": "경상북도", "city": "안동시", "dept": "환경관리과", "category": "대기오염관리", "project": "대기환경측정망 유지관리비 (실시간 대기질 모니터링)", "amount": 28000.0, "keyword": "모니터링"}, {"no": 3, "province": "경상북도", "city": "안동시", "dept": "환경관리과", "category": "대기오염관리", "project": "미세먼지 불법 배출 예방 감시원 인부임 (민간 감시단 운영)", "amount": 84000.0, "keyword": "감시단"}, {"no": 4, "province": "경상북도", "city": "안동시", "dept": "환경관리과", "category": "배출사업장 관리", "project": "악취검사 수수료 (사업장 악취 오염도 검사)", "amount": 1000.0, "keyword": "악취"}, {"no": 5, "province": "경상북도", "city": "안동시", "dept": "자원순환과", "category": "환경시설물 관리", "project": "이동형 악취측정 및 자동포집기 구입 (현장 대응용 장비)", "amount": 33000.0, "keyword": "모니터링"}, {"no": 6, "province": "경상북도", "city": "안동시", "dept": "산림과", "category": "산림자원보호", "project": "감시원 위치관제시스템 사용료 (위치 정보 실시간 관리)", "amount": 14803.0, "keyword": "관제"}], "contacts": [{"dept": "문화도시위원회", "rank": "위원장", "name": "김상진", "email": "sangjin4800@hanmail.net", "phone": "010-3548-4800"}, {"dept": "문화도시위원회", "rank": "부위원장", "name": "김창현", "email": "kchh1980@naver.com", "phone": "010-5112-1543"}, {"dept": "문화도시위원회", "rank": "위원", "name": "이재갑", "email": "leejk2516@hanmail.net", "phone": "010-9559-2516"}, {"dept": "문화도시위원회", "rank": "위원", "name": "권기탁", "email": "k4725@daum.net", "phone": "010-6568-2109"}, {"dept": "문화도시위원회", "rank": "위원", "name": "정복순", "email": "jbsandong@naver.com", "phone": "010-3537-0983"}, {"dept": "문화도시위원회", "rank": "위원", "name": "우창하", "email": "changhawoo@kakao.com", "phone": "010-3538-5300"}, {"dept": "문화도시위원회", "rank": "위원", "name": "김순중", "email": "montex@hotmail.co.kr", "phone": "010-3812-2130"}, {"dept": "문화도시위원회", "rank": "위원", "name": "박치선", "email": "space2042@hanmail.net", "phone": "010-3811-2042"}, {"dept": "문화도시위원회", "rank": "위원", "name": "김새롬", "email": "esaeromh@naver.com", "phone": "010-6655-8612"}]}, {"city": "영주시", "province": "경상북도", "total_budget": 345732.0, "budget_items": [{"no": 26, "province": "경상북도", "city": "영주시", "dept": "축산과", "category": "친환경 축산 육성", "project": "축사악취 저감시설 지원 (미세폭기, 고속원심분리기, 돈사환기구 악취저감 설비 등)", "amount": 90000.0, "keyword": "악취"}, {"no": 27, "province": "경상북도", "city": "영주시", "dept": "축산과", "category": "친환경 축산 육성", "project": "친환경악취저감제 지원 (일반농가 3,400포 지원)", "amount": 34000.0, "keyword": "악취"}, {"no": 28, "province": "경상북도", "city": "영주시", "dept": "환경보호과", "category": "대기오염 관리", "project": "자동악취포집기 구입 (신규 장비 도입)", "amount": 20000.0, "keyword": "악취"}, {"no": 29, "province": "경상북도", "city": "영주시", "dept": "환경보호과", "category": "수질 및 환경오염관리", "project": "악취측정차량 유지관리비 및 통신비 (현장 대응용)", "amount": 11400.0, "keyword": "관제"}, {"no": 30, "province": "경상북도", "city": "영주시", "dept": "환경보호과", "category": "수질 및 환경오염관리", "project": "하천감시원 사역 (수질 및 오염원 감시단)", "amount": 35832.0, "keyword": "감시단"}, {"no": 31, "province": "경상북도", "city": "영주시", "dept": "환경보호과", "category": "대기오염 관리", "project": "대기오염자동측정망 시설장비 유지관리 및 정도검사", "amount": 90900.0, "keyword": "모니터링"}, {"no": 32, "province": "경상북도", "city": "영주시", "dept": "환경보호과", "category": "오·폐수 관리", "project": "공공하수처리시설 (주기적)기술진단비", "amount": 50000.0, "keyword": "악취 기술 진단"}, {"no": 33, "province": "경상북도", "city": "영주시", "dept": "축산과", "category": "가축방역 및 동물보호", "project": "무인악취포집기 통신요금 (축산시설 상시 모니터링)", "amount": 600.0, "keyword": "모니터링"}, {"no": 34, "province": "경상북도", "city": "영주시", "dept": "산림과", "category": "산림보호", "project": "산불감시 위치관제시스템(GPS) 및 단말기 통신비", "amount": 13000.0, "keyword": "관제"}], "contacts": [{"dept": "경제도시위원회회", "rank": "위원장", "name": "유충상", "email": "eudesign@hanmail.net", "phone": "010-3522-5991"}, {"dept": "경제도시위원회회", "rank": "부위원장", "name": "김주영", "email": "youngs6001@hanmail.net", "phone": "010-3522-2001"}, {"dept": "경제도시위원회회", "rank": "위원", "name": "이재원", "email": "code1028@hanmail.net", "phone": "010-3549-4247"}, {"dept": "경제도시위원회회", "rank": "위원", "name": "김병창", "email": "k_b_c0412@naver.com", "phone": "010-6890-1500"}, {"dept": "경제도시위원회회", "rank": "위원", "name": "이상근", "email": "t01035412728@gmail.com", "phone": "010-3541-2728"}, {"dept": "경제도시위원회회", "rank": "위원", "name": "김화숙", "email": "mksj4714@naver.com", "phone": "010-3533-4715"}]}, {"city": "영천시", "province": "경상북도", "total_budget": 293572.0, "budget_items": [{"no": 35, "province": "경상북도", "city": "영천시", "dept": "환경보호과", "category": "환경지도관리", "project": "악취 모니터링 장비 유지관리 용역", "amount": 22000.0, "keyword": "모니터링"}, {"no": 36, "province": "경상북도", "city": "영천시", "dept": "환경보호과", "category": "환경지도관리", "project": "악취모니터링 장비 설치 (10,000,000원 * 9대)", "amount": 90000.0, "keyword": "모니터링"}, {"no": 37, "province": "경상북도", "city": "영천시", "dept": "환경보호과", "category": "환경지도관리", "project": "악취 모니터링 장비 공공요금 (32,000원 * 12월 * 11대)", "amount": 4224.0, "keyword": "모니터링"}, {"no": 38, "province": "경상북도", "city": "영천시", "dept": "환경보호과", "category": "기후변화대응관리", "project": "악취모니터링시스템 유지관리 용역", "amount": 22000.0, "keyword": "모니터링"}, {"no": 39, "province": "경상북도", "city": "영천시", "dept": "환경보호과", "category": "기후변화대응관리", "project": "악취 모니터링 시스템 유지보수비 (3,000,000원 * 3대)", "amount": 9000.0, "keyword": "모니터링"}, {"no": 40, "province": "경상북도", "city": "영천시", "dept": "환경보호과", "category": "기후변화대응관리", "project": "대기오염자동측정망 유지관리 위탁비", "amount": 22200.0, "keyword": "모니터링"}, {"no": 41, "province": "경상북도", "city": "영천시", "dept": "환경보호과", "category": "수질관리", "project": "준공하천수질 및 수생태계조사 모니터링 용역 (자호천, 고현천)", "amount": 44000.0, "keyword": "모니터링"}, {"no": 42, "province": "경상북도", "city": "영천시", "dept": "환경보호과", "category": "환경지도관리", "project": "악취 모니터링 장비 소모품 교체", "amount": 30000.0, "keyword": "악취"}, {"no": 43, "province": "경상북도", "city": "영천시", "dept": "환경보호과", "category": "대기 환경조성", "project": "악취 시료 포집팩 구입", "amount": 900.0, "keyword": "악취"}, {"no": 44, "province": "경상북도", "city": "영천시", "dept": "환경보호과", "category": "수질관리", "project": "악취측정차량 유지관리비 및 유류비, 통신비", "amount": 13416.0, "keyword": "관제"}, {"no": 45, "province": "경상북도", "city": "영천시", "dept": "환경보호과", "category": "수질관리", "project": "하천감시원 사역 (기본급, 주휴수당 등)", "amount": 35832.0, "keyword": "감시단"}], "contacts": [{"dept": "산업건설위원", "rank": "위원장", "name": "김상호", "email": "zikim22@hanmail.net", "phone": "054-330-6412"}, {"dept": "산업건설위원", "rank": "부위원장", "name": "이영우", "email": "lyw0687@daum.net", "phone": "054-330-6408"}]}, {"city": "포항시", "province": "경상북도", "total_budget": 1721022.0, "budget_items": [{"no": 140, "province": "경상북도", "city": "포항시", "dept": "기후대기과", "category": "대기환경 보전", "project": "실시간 악취감시시스템 운영 및 유지보수 (철강공단 등)", "amount": 90000.0, "keyword": "모니터링"}, {"no": 141, "province": "경상북도", "city": "포항시", "dept": "기후대기과", "category": "대기환경 보전", "project": "미세먼지 불법배출 예방 감시단 운영 (인건비 및 활동비)", "amount": 424408.0, "keyword": "감시단"}, {"no": 142, "province": "경상북도", "city": "포항시", "dept": "기후대기과", "category": "대기환경 보전", "project": "철강산업단지 악취실태 조사 및 원인 분석 용역", "amount": 65000.0, "keyword": "악취"}, {"no": 143, "province": "경상북도", "city": "포항시", "dept": "기후대기과", "category": "대기환경 보전", "project": "굴뚝 연기 상시 감시 CCTV(관제) 설치 및 유지보수", "amount": 20000.0, "keyword": "관제"}, {"no": 144, "province": "경상북도", "city": "포항시", "dept": "환경정책과", "category": "환경보전 관리", "project": "석면피해구제급여 지급 및 생활주변 환경오염 모니터링", "amount": 1020414.0, "keyword": "모니터링"}, {"no": 145, "province": "경상북도", "city": "포항시", "dept": "환경정책과", "category": "수질보전 관리", "project": "하수처리시설(장량 등) 및 관로 기술진단 용역", "amount": 100000.0, "keyword": "악취 기술 진단"}, {"no": 146, "province": "경상북도", "city": "포항시", "dept": "기후대기과", "category": "대기환경 보전", "project": "악취 시료 채취백 및 측정 장비 소모품 구입", "amount": 1200.0, "keyword": "악취"}], "contacts": [{"dept": "복지환경위원회", "rank": "위원장", "name": "최해곤", "email": "phsa00869@hanmail.net", "phone": "010-3516-7155"}, {"dept": "복지환경위원회", "rank": "부위원장", "name": "황찬규", "email": "hww-01@hanmail.net", "phone": "010-3821-7345"}, {"dept": "복지환경위원회", "rank": "위원", "name": "김성조", "email": "seung1052@daum.net", "phone": "010-3521-1562"}, {"dept": "복지환경위원회", "rank": "위원", "name": "박칠용", "email": "pcy0863@hanmail.net", "phone": "010-2166-5300"}, {"dept": "복지환경위원회", "rank": "위원", "name": "안병국", "email": "baccus66@naver.com", "phone": "010-3534-7001"}, {"dept": "복지환경위원회", "rank": "위원", "name": "이다영", "email": "yeong79790@gmail.com", "phone": "010-5732-7276"}, {"dept": "복지환경위원회", "rank": "위원", "name": "이재진", "email": "lee39933@naver.com", "phone": "010-2558-1696"}, {"dept": "복지환경위원회", "rank": "위원", "name": "전주형", "email": "pojjh38@korea.kr", "phone": "010-9454-6316"}]}, {"city": "대구광역시", "province": "광역시", "total_budget": 9754220.0, "budget_items": [{"no": 110, "province": "광역시", "city": "대구광역시", "dept": "기후환경정책과", "category": "", "project": "산업단지 악취감시시스템 운영", "amount": 112500.0, "keyword": "악취"}, {"no": 111, "province": "광역시", "city": "대구광역시", "dept": "기후환경정책과", "category": "", "project": "미세먼지 불법배출 예방 감시지원", "amount": 566000.0, "keyword": "감시단 / 감시"}, {"no": 112, "province": "광역시", "city": "대구광역시", "dept": "기후환경정책과", "category": "", "project": "민간자율 환경감시단 실비 보상", "amount": 3000.0, "keyword": "감시 / 민간"}, {"no": 113, "province": "광역시", "city": "대구광역시", "dept": "기후환경정책과", "category": "", "project": "야생동물 모니터링 및 웹서비스", "amount": 37120.0, "keyword": "모니터링"}, {"no": 114, "province": "광역시", "city": "대구광역시", "dept": "기후환경정책과", "category": "", "project": "달성습지 생태모니터링 용역", "amount": 46000.0, "keyword": "모니터링 / 용역"}, {"no": 115, "province": "광역시", "city": "대구광역시", "dept": "기후환경정책과", "category": "", "project": "대기오염 통합경보시스템 유지관리", "amount": 51800.0, "keyword": "관제 / 시스템"}, {"no": 116, "province": "광역시", "city": "대구광역시", "dept": "기후환경정책과", "category": "", "project": "운행제한 단속시스템 운영", "amount": 189000.0, "keyword": "단속 / 시스템"}, {"no": 117, "province": "광역시", "city": "대구광역시", "dept": "기후환경정책과", "category": "", "project": "소규모 대기오염 방지시설 설치지원", "amount": 8748800.0, "keyword": "기술 지원"}], "contacts": [{"dept": "경제환경위원회", "rank": "위원장", "name": "김재용", "email": "kjy012700@naver.com", "phone": "053-803-5012"}, {"dept": "경제환경위원회", "rank": "부위원장", "name": "권기훈", "email": "kihoon7744@naver.com", "phone": "053-803-5061"}, {"dept": "경제환경위원회", "rank": "의원", "name": "김태우", "email": "runtou1216@gmail.com", "phone": "053-803-5063"}, {"dept": "경제환경위원회", "rank": "의원", "name": "이태손", "email": "tg6242@hanmil.net", "phone": "053-803-5130"}, {"dept": "경제환경위원회", "rank": "의원", "name": "윤권근", "email": "ggyoon4000@naver.com", "phone": "053-803-5095"}, {"dept": "경제환경위원회", "rank": "의원", "name": "박종필", "email": "chongpil3520@gmail.com", "phone": "053-803-5132"}]}, {"city": "대전광역시", "province": "광역시", "total_budget": 2380937.0, "budget_items": [{"no": 357, "province": "광역시", "city": "대전광역시", "dept": "대기환경과", "category": "악취 관리", "project": "산업단지 악취관리 (총괄)", "amount": 214068.0, "keyword": "악취"}, {"no": 358, "province": "광역시", "city": "대전광역시", "dept": "대기환경과", "category": "모니터링", "project": "악취관리시스템 유지관리 용역 및 소모품", "amount": 91260.0, "keyword": "악취, 모니터링"}, {"no": 359, "province": "광역시", "city": "대전광역시", "dept": "대기환경과", "category": "감시단", "project": "미세먼지 불법배출 예방 감시 (인건비 등)", "amount": 384000.0, "keyword": "감시단"}, {"no": 360, "province": "광역시", "city": "대전광역시", "dept": "대기환경과", "category": "관제", "project": "환경감시용 드론 운영 및 3차원 추적관리", "amount": 43440.0, "keyword": "관제, 모니터링"}, {"no": 361, "province": "광역시", "city": "대전광역시", "dept": "대기환경과", "category": "모니터링", "project": "대기환경측정망 노후장비 교체 및 운영", "amount": 195000.0, "keyword": "모니터링"}, {"no": 362, "province": "광역시", "city": "대전광역시", "dept": "자원순환과", "category": "악취 관리", "project": "통합바이오가스화 시설 설치 (악취 저감 포함)", "amount": 1417169.0, "keyword": "악취"}, {"no": 363, "province": "광역시", "city": "대전광역시", "dept": "수질개선과", "category": "모니터링", "project": "수질자동측정기기 설치 및 운영관리 지원", "amount": 36000.0, "keyword": "모니터링"}], "contacts": [{"dept": "복지환경위원회회", "rank": "위원장", "name": "이효성", "email": "brm4165@hanmail.net", "phone": "042-270-5014"}, {"dept": "복지환경위원회회", "rank": "부위원장", "name": "이한영", "email": "lhy3880@hanmail.net", "phone": "042-270-5010"}, {"dept": "복지환경위원회회", "rank": "위원", "name": "이재경", "email": "leejkyung@hanmail.net", "phone": "042-270-5068"}, {"dept": "복지환경위원회회", "rank": "위원", "name": "박종선", "email": "jsp707@hanmail.net", "phone": "042-270-5004"}, {"dept": "복지환경위원회회", "rank": "위원", "name": "황경아", "email": "hkhh33@naver.com", "phone": "042-270-5231"}]}, {"city": "부산광역시", "province": "광역시", "total_budget": 162800.0, "budget_items": [{"no": 118, "province": "광역시", "city": "부산광역시", "dept": "환경정책과", "category": "환경보전 시민인식 제고", "project": "환경감시 활동 지원 (민간 환경 감시단 활동 및 운영 지원)", "amount": 57000.0, "keyword": "감시단"}, {"no": 119, "province": "광역시", "city": "부산광역시", "dept": "환경정책과", "category": "환경정책 및 홍보 활성화", "project": "환경오염행위 신고포상금 (민간 감시 활성화)", "amount": 1200.0, "keyword": "감시단"}, {"no": 120, "province": "광역시", "city": "부산광역시", "dept": "환경정책과", "category": "생활환경 관리", "project": "무인악취포집기 공공요금 (악취 감시 장비 운영 통신비 등)", "amount": 600.0, "keyword": "모니터링"}, {"no": 121, "province": "광역시", "city": "부산광역시", "dept": "환경정책과", "category": "생활환경 관리", "project": "악취모니터링시스템 유지보수비 (시스템 상시 관제 및 유지)", "amount": 4000.0, "keyword": "관제"}, {"no": 122, "province": "광역시", "city": "부산광역시", "dept": "환경정책과", "category": "수질보전", "project": "폐수관로 기술진단 용역 (관로 상태 점검 및 기술 분석)", "amount": 100000.0, "keyword": "악취 기술 진단"}], "contacts": [{"dept": "복지환경위원회회", "rank": "위원장", "name": "윤태한", "email": "yoonth8282@hanmail.net", "phone": "010-3867-8282"}, {"dept": "복지환경위원회회", "rank": "부위원장", "name": "성현달", "email": "neodari@hanmail.net", "phone": "888-8181~2"}, {"dept": "복지환경위원회회", "rank": "위원", "name": "문영미", "email": "ymoon21c@naver.com", "phone": "010-4550-0376"}, {"dept": "복지환경위원회회", "rank": "위원", "name": "박희용", "email": "kmm1403@naver.com", "phone": "010-9160-5506"}, {"dept": "복지환경위원회회", "rank": "위원", "name": "신정철", "email": "sin5278@naver.com", "phone": "888-8243~4"}, {"dept": "복지환경위원회회", "rank": "위원", "name": "이종진", "email": "jjl2807@hotmail.com", "phone": "010-3592-2955"}, {"dept": "복지환경위원회회", "rank": "위원", "name": "이존환", "email": "jw0769@nate.com", "phone": "010-3582-0769"}, {"dept": "복지환경위원회회", "rank": "위원", "name": "이준호", "email": "leejunho89@naver.com", "phone": "010-2813-7529"}]}, {"city": "울산광역시", "province": "광역시", "total_budget": 334180.0, "budget_items": [{"no": 123, "province": "광역시", "city": "울산광역시", "dept": "환경대기과", "category": "환경관리시스템 운영", "project": "실시간 악취감시시스템 유지보수 (고정형 및 이동형 장비 관리)", "amount": 90000.0, "keyword": "모니터링"}, {"no": 124, "province": "광역시", "city": "울산광역시", "dept": "환경대기과", "category": "환경관리시스템 운영", "project": "실시간 악취감시시스템 운영 공공요금 (전기료 및 무선통신료)", "amount": 14400.0, "keyword": "모니터링"}, {"no": 125, "province": "광역시", "city": "울산광역시", "dept": "환경대기과", "category": "환경관리시스템 운영", "project": "악취, 빛공해, 대기오염물질 측정기기 유지관리 ", "amount": 6000.0, "keyword": "모니터링"}, {"no": 126, "province": "광역시", "city": "울산광역시", "dept": "환경대기과", "category": "환경관리시스템 운영", "project": "울산미포·온산산단 악취관리지역 악취실태조사 용역", "amount": 65000.0, "keyword": "악취"}, {"no": 127, "province": "광역시", "city": "울산광역시", "dept": "환경대기과", "category": "환경관리시스템 운영", "project": "악취측정 시료채취백 구입", "amount": 1200.0, "keyword": "악취"}, {"no": 128, "province": "광역시", "city": "울산광역시", "dept": "환경대기과", "category": "환경관리시스템 운영", "project": "환경지도단속용 드론 종합보험 및 유지관리", "amount": 5580.0, "keyword": "관제"}, {"no": 129, "province": "광역시", "city": "울산광역시", "dept": "환경정책과", "category": "환경활동 지원", "project": "민간 환경감시 활동 지원 (환경보전 시민인식 제고 및 감시) +2", "amount": 57000.0, "keyword": "감시단"}, {"no": 130, "province": "광역시", "city": "울산광역시", "dept": "하수관리과", "category": "폐수처리시설 운영", "project": "공공폐수처리시설 (주기적) 기술진단비", "amount": 50000.0, "keyword": "악취 기술 진단"}, {"no": 131, "province": "광역시", "city": "울산광역시", "dept": "맑은물정책과", "category": "맑은 물 확보", "project": "상수원보호구역 환경정비 및 불법행위 감시단 운영 +2", "amount": 45000.0, "keyword": "감시단"}], "contacts": [{"dept": "문화복지환경위워회", "rank": "위원장", "name": "홍유준", "email": "hong58411@hanmail.net", "phone": "010-3866-2156"}, {"dept": "문화복지환경위워회", "rank": "부위원장", "name": "손명희", "email": "23du0119@naver.com", "phone": "010-8689-6541"}, {"dept": "문화복지환경위워회", "rank": "위원", "name": "김종훈", "email": "kevinj0@naver.com", "phone": "010-6462-6462"}, {"dept": "문화복지환경위워회", "rank": "위원", "name": "안수일", "email": "ahn5888@hanmail.net", "phone": "010-3552-2745"}, {"dept": "문화복지환경위워회", "rank": "위원", "name": "이영해", "email": "raratheme@hanmail.net", "phone": "010-4580-5566"}]}, {"city": "울주군청", "province": "광역시", "total_budget": 2084503.0, "budget_items": [{"no": 9000, "province": "광역시", "city": "울주군청", "dept": "환경기후과", "category": "대기환경 보전관리", "project": "웅촌면 악취통합관리시스템 구축 +1", "amount": 220000.0, "keyword": "악취, 관제"}, {"no": 9001, "province": "광역시", "city": "울주군청", "dept": "환경기후과", "category": "대기환경 보전관리", "project": "악취통합관리시스템 관리용역비 +1", "amount": 64000.0, "keyword": "악취, 관제"}, {"no": 9002, "province": "광역시", "city": "울주군청", "dept": "환경기후과", "category": "대기환경 보전관리", "project": "악취통합관리시스템 통신 및 전기요금 +1", "amount": 20880.0, "keyword": "악취, 관제"}, {"no": 9003, "province": "광역시", "city": "울주군청", "dept": "환경기후과", "category": "대기환경 보전관리", "project": "단속장비 소모품 구입 (악취포집용 냄새주머니, 테트라백) +1", "amount": 12000.0, "keyword": "악취"}, {"no": 9004, "province": "광역시", "city": "울주군청", "dept": "환경기후과", "category": "수질환경 보전관리", "project": "대곡댐 상류 저장조 전수조사 (인건비 및 차량임차)", "amount": 20002.0, "keyword": "모니터링"}, {"no": 9005, "province": "광역시", "city": "울주군청", "dept": "환경기후과", "category": "수질환경 보전관리", "project": "취약하천 원격감시(TMS) 모뎀 통신요금", "amount": 18.0, "keyword": "관제, 모니터링"}, {"no": 9006, "province": "광역시", "city": "울주군청", "dept": "환경기후과", "category": "맑고 깨끗한 수질 만들기", "project": "경기도 지하수 보전관리 감시원 운영지원", "amount": 41460.0, "keyword": "감시단"}, {"no": 9007, "province": "광역시", "city": "울주군청", "dept": "환경기후과", "category": "자연 생태계 보전", "project": "야생동물 관찰용 무인센서 카메라 구입", "amount": 800.0, "keyword": "관제"}, {"no": 9008, "province": "광역시", "city": "울주군청", "dept": "축수산과", "category": "지속 가능한 축산업 육성", "project": "축사 악취 예방 약품 구입 (한우, 양돈용) ", "amount": 230000.0, "keyword": "악취"}, {"no": 9009, "province": "광역시", "city": "울주군청", "dept": "축수산과", "category": "자연순환형 축산업 경영", "project": "축사 환경개선제 지원", "amount": 453900.0, "keyword": "악취"}, {"no": 9010, "province": "광역시", "city": "울주군청", "dept": "축수산과", "category": "태화강 수산자원 조성", "project": "회귀연어 포획·조사장 관리 및 운영 (인건비 및 운영비) +1", "amount": 52272.0, "keyword": "모니터링"}, {"no": 9011, "province": "광역시", "city": "울주군청", "dept": "자원위생과", "category": "지역청결관리", "project": "깨끗한 쓰레기 처리 감시원 운영 (인건비 및 차량임차)", "amount": 728571.0, "keyword": "감시단"}, {"no": 9012, "province": "광역시", "city": "울주군청", "dept": "자원위생과", "category": "지역청결관리", "project": "쓰레기불법투기 감시카메라(CCTV) 운영 및 유지보수", "amount": 143600.0, "keyword": "관제"}, {"no": 9013, "province": "광역시", "city": "울주군청", "dept": "자원위생과", "category": "지역청결관리", "project": "이동식 감시카메라 구입", "amount": 96000.0, "keyword": "관제"}, {"no": 9014, "province": "광역시", "city": "울주군청", "dept": "자원위생과", "category": "지역청결관리", "project": "불법투기 등 신고포상금", "amount": 1000.0, "keyword": "감시단"}], "contacts": []}, {"city": "광양시", "province": "전라남도", "total_budget": 878400.0, "budget_items": [{"no": 220, "province": "전라남도", "city": "광양시", "dept": "환경과", "category": "모니터링", "project": "산업단지 주변 악취 모니터링 시스템 유지관리", "amount": 45000.0, "keyword": "악취, 모니터링"}, {"no": 221, "province": "전라남도", "city": "광양시", "dept": "환경과", "category": "모니터링", "project": "대기오염 자동측정망 운영 및 유지보수", "amount": 112000.0, "keyword": "대기, 모니터링"}, {"no": 222, "province": "전라남도", "city": "광양시", "dept": "환경과", "category": "감시단", "project": "민간 환경 감시단 운영 (산단 주변 오염행위 감시)", "amount": 124500.0, "keyword": "감시단"}, {"no": 223, "province": "전라남도", "city": "광양시", "dept": "환경과", "category": "악취 관리", "project": "소규모 사업장 악취방지시설 설치 지원", "amount": 480000.0, "keyword": "악취"}, {"no": 224, "province": "전라남도", "city": "광양시", "dept": "환경과", "category": "기술진단", "project": "사업장 악취 원인 분석 및 기술진단 용역", "amount": 30000.0, "keyword": "악취, 기술진단"}, {"no": 225, "province": "전라남도", "city": "광양시", "dept": "생활폐기물과", "category": "모니터링/관제", "project": "폐기물 처리시설(매립장) 감시카메라 유지비", "amount": 1400.0, "keyword": "관제, 모니터링"}, {"no": 226, "province": "전라남도", "city": "광양시", "dept": "생활폐기물과", "category": "환경 관리", "project": "생활폐기물 처리시설 방역 및 환경 개선", "amount": 30000.0, "keyword": "환경"}, {"no": 227, "province": "전라남도", "city": "광양시", "dept": "자원순환과", "category": "시설 관리", "project": "공중화장실 오수처리시설 위탁관리비 (20개소)", "amount": 25000.0, "keyword": "하수, 환경"}, {"no": 228, "province": "전라남도", "city": "광양시", "dept": "자원순환과", "category": "감시단", "project": "불법 투기 감시용 CCTV 유지관리", "amount": 18000.0, "keyword": "관제, 감시단"}, {"no": 229, "province": "전라남도", "city": "광양시", "dept": "상수도과", "category": "모니터링", "project": "상수원 보호구역 수질 모니터링 및 순찰", "amount": 12500.0, "keyword": "모니터링"}], "contacts": [{"dept": "산업건설위원회", "rank": "위원장", "name": "김정임", "email": "0906jung@hanmail.net", "phone": "010-4626-5800"}, {"dept": "산업건설위원회", "rank": "부위원장", "name": "안영헌", "email": "ahn2360@hanmail.net", "phone": "010-9887-2360"}, {"dept": "산업건설위원회", "rank": "위원", "name": "송재천", "email": "jaisky@naver.com", "phone": "010-4622-9017"}, {"dept": "산업건설위원회", "rank": "위원", "name": "조현옥", "email": "choho3131@naver.com", "phone": "010-3618-3132"}, {"dept": "산업건설위원회", "rank": "위원", "name": "정구호", "email": "jguho95@naver.com", "phone": "010-9432-0095"}, {"dept": "산업건설위원회", "rank": "위원", "name": "서영배", "email": "young0364@nate.com", "phone": "010-3621-0364"}, {"dept": "산업건설위원회", "rank": "의원", "name": "이돈견", "email": "newsand@naver.com", "phone": "010-3770-8366"}]}, {"city": "나주시", "province": "전라남도", "total_budget": 1881842.0, "budget_items": [{"no": 191, "province": "전라남도", "city": "나주시", "dept": "환경관리과", "category": "관제/모니터링", "project": "악취통합관제센터 시설물 유지관리 (전기, 통신요금 포함)", "amount": 30000.0, "keyword": "관제, 모니터링"}, {"no": 192, "province": "전라남도", "city": "나주시", "dept": "환경관리과", "category": "모니터링", "project": "악취측정기 센서 등 소모품 교체 (20개소 * 4,500천원)", "amount": 90000.0, "keyword": "악취, 모니터링"}, {"no": 193, "province": "전라남도", "city": "나주시", "dept": "환경관리과", "category": "모니터링", "project": "악취지도 작성 및 악취모니터링 시스템 유지관리", "amount": 22000.0, "keyword": "악취, 모니터링"}, {"no": 194, "province": "전라남도", "city": "나주시", "dept": "환경관리과", "category": "감시단", "project": "민간환경감시단 운영 인부임 (미세먼지/불법배출 감시)", "amount": 134842.0, "keyword": "감시단"}, {"no": 195, "province": "전라남도", "city": "나주시", "dept": "환경관리과", "category": "감시단", "project": "악취배출사업장 야간·공휴일 감시 인부임", "amount": 24000.0, "keyword": "감시단, 악취"}, {"no": 196, "province": "전라남도", "city": "나주시", "dept": "환경관리과", "category": "모니터링", "project": "대기오염측정망 및 전광판 유지관리", "amount": 56000.0, "keyword": "대기, 모니터링"}, {"no": 197, "province": "전라남도", "city": "나주시", "dept": "상하수도과", "category": "기술진단", "project": "신도산단 공공폐수처리시설 기술진단 용역", "amount": 50000.0, "keyword": "기술진단"}, {"no": 198, "province": "전라남도", "city": "나주시", "dept": "상하수도과", "category": "기술진단", "project": "신도산단 폐수관로 기술진단 용역", "amount": 40000.0, "keyword": "기술진단"}, {"no": 199, "province": "전라남도", "city": "나주시", "dept": "상하수도과", "category": "기술진단", "project": "신도산단 공공폐수처리시설 악취기술진단 용역", "amount": 7000.0, "keyword": "악취, 기술진단"}, {"no": 200, "province": "전라남도", "city": "나주시", "dept": "상하수도과", "category": "기술진단", "project": "노안농공단지 폐수관로 기술진단 용역", "amount": 32000.0, "keyword": "기술진단"}, {"no": 201, "province": "전라남도", "city": "나주시", "dept": "상하수도과", "category": "기술진단", "project": "일반산단 공공폐수처리시설 악취기술진단 용역", "amount": 25000.0, "keyword": "악취, 기술진단"}, {"no": 202, "province": "전라남도", "city": "나주시", "dept": "상하수도과", "category": "모니터링", "project": "수질원격감시체계(TMS) 유지관리비", "amount": 50000.0, "keyword": "모니터링"}, {"no": 203, "province": "전라남도", "city": "나주시", "dept": "축산과", "category": "악취 관리", "project": "축산악취 개선사업 (공모선정, 가축분뇨 처리시설 등)", "amount": 1023000.0, "keyword": "악취"}, {"no": 204, "province": "전라남도", "city": "나주시", "dept": "축산과", "category": "모니터링", "project": "축산농가 악취측정 ICT 기계·장비 설치 지원", "amount": 150000.0, "keyword": "악취, 모니터링"}, {"no": 205, "province": "전라남도", "city": "나주시", "dept": "축산과", "category": "환경 개선", "project": "깨끗한 축산농장 조성 지원 (환경개선 장비 등)", "amount": 100000.0, "keyword": "환경"}, {"no": 206, "province": "전라남도", "city": "나주시", "dept": "축산과", "category": "관제", "project": "축산차량 GPS 통신료 지원", "amount": 48000.0, "keyword": "관제"}], "contacts": [{"dept": "에너지관광위원회", "rank": "위원장", "name": "김철민", "email": "cybercm@hanmail.net", "phone": "010-3640-2902"}, {"dept": "에너지관광위원회", "rank": "부위원장", "name": "최정기", "email": "keanu0417@kakao.com", "phone": "010-4810-4170"}, {"dept": "에너지관광위원회", "rank": "위원", "name": "김강정", "email": "9010024k@naver.com", "phone": "010-7467-7447"}, {"dept": "에너지관광위원회", "rank": "위원", "name": "김정숙", "email": "k-3715@hanmail.net", "phone": "010-9385-2870"}, {"dept": "에너지관광위원회", "rank": "위원", "name": "박소준", "email": "parksojoon@naver.com", "phone": "010-8258-3007"}]}, {"city": "남원시", "province": "전라남도", "total_budget": 3840000.0, "budget_items": [{"no": 185, "province": "전라남도", "city": "남원시", "dept": "축산과", "category": "악취 관리", "project": "축산악취 개선사업 (가축분뇨 처리 시설 및 장비 보강)", "amount": 1940000.0, "keyword": "악취"}, {"no": 186, "province": "전라남도", "city": "남원시", "dept": "축산과", "category": "모니터링", "project": "축산분야 ICT 융복합 지원사업 (환경 관리 센서 등)", "amount": 1900000.0, "keyword": "모니터링, 악취"}, {"no": 187, "province": "전라남도", "city": "남원시", "dept": "축산과", "category": "기술진단", "project": "악취중점농장 맞춤형 컨설팅 및 관리 수준 진단", "amount": 0, "keyword": "기술진단, 악취"}, {"no": 188, "province": "전라남도", "city": "남원시", "dept": "축산과", "category": "감시단", "project": "축산악취 기동처리반 운영 (민원 즉시 대응 및 감시)", "amount": 0, "keyword": "감시단, 악취"}, {"no": 189, "province": "전라남도", "city": "남원시", "dept": "환경과", "category": "모니터링", "project": "무인악취측정기 유지관리 및 운영 (총 11대 운영 중)", "amount": 0, "keyword": "모니터링, 악취"}, {"no": 190, "province": "전라남도", "city": "남원시", "dept": "환경과", "category": "감시단", "project": "환경오염물질 배출사업장 지도·점검 및 감시 활동", "amount": 0, "keyword": "감시단"}], "contacts": [{"dept": "경제농정위원회", "rank": "위원장", "name": "염봉섭", "email": "bong8576@hanmail.net", "phone": "010-5601-8577"}, {"dept": "경제농정위원회", "rank": "부위원장", "name": "이숙자", "email": "6314500@naver.com", "phone": "010-9453-4500"}, {"dept": "경제농정위원회", "rank": "위원", "name": "소태수", "email": "sotasu2004@naver.com", "phone": "010-2004-0462"}, {"dept": "경제농정위원회", "rank": "위원", "name": "윤지홍", "email": "h721j@daum.net", "phone": "010-3653-4141"}, {"dept": "경제농정위원회", "rank": "위원", "name": "이기열", "email": "lgy8542@naver.com", "phone": "010-6321-8542"}, {"dept": "경제농정위원회", "rank": "위원", "name": "김한수", "email": "nerhold2@hanmail.net", "phone": "010-5013-8675"}, {"dept": "경제농정위원회", "rank": "위원", "name": "한명숙", "email": "msh928@hanmail.net", "phone": "010-5522-6862"}]}, {"city": "목포시", "province": "전라남도", "total_budget": 2209680.0, "budget_items": [{"no": 242, "province": "전라남도", "city": "목포시", "dept": "기후환경과", "category": "모니터링", "project": "악취 모니터링 시스템 유지관리비 (산단 및 민원지역)", "amount": 45000.0, "keyword": "악취, 모니터링"}, {"no": 243, "province": "전라남도", "city": "목포시", "dept": "기후환경과", "category": "모니터링", "project": "대기오염 자동측정망 및 전광판 운영 관리", "amount": 120000.0, "keyword": "대기, 모니터링"}, {"no": 244, "province": "전라남도", "city": "목포시", "dept": "기후환경과", "category": "감시단", "project": "미세먼지 불법배출 민간감시단 운영 (인건비 등)", "amount": 154680.0, "keyword": "감시단"}, {"no": 245, "province": "전라남도", "city": "목포시", "dept": "기후환경과", "category": "악취 관리", "project": "소규모 사업장 방지시설 설치 지원사업 (악취 포함)", "amount": 360000.0, "keyword": "악취"}, {"no": 246, "province": "전라남도", "city": "목포시", "dept": "하수과", "category": "기술진단", "project": "공공하수처리시설 악취 기술진단 용역", "amount": 40000.0, "keyword": "악취, 기술진단"}, {"no": 247, "province": "전라남도", "city": "목포시", "dept": "하수과", "category": "모니터링", "project": "하수처리장 수질원격감시체계(TMS) 유지관리", "amount": 55000.0, "keyword": "모니터링"}, {"no": 248, "province": "전라남도", "city": "목포시", "dept": "하수과", "category": "시설 관리", "project": "하수관로 준설 및 악취 저감 시설 정비", "amount": 200000.0, "keyword": "악취, 하수관로"}, {"no": 249, "province": "전라남도", "city": "목포시", "dept": "안전총괄과", "category": "관제", "project": "CCTV 통합관제센터 운영 및 시스템 유지보수", "amount": 850000.0, "keyword": "관제"}, {"no": 250, "province": "전라남도", "city": "목포시", "dept": "안전총괄과", "category": "관제", "project": "지능형 관제시스템 고도화 및 교체 사업", "amount": 300000.0, "keyword": "관제"}, {"no": 251, "province": "전라남도", "city": "목포시", "dept": "자원순환과", "category": "모니터링", "project": "폐기물 처리시설 주변 환경영향조사 및 모니터링", "amount": 85000.0, "keyword": "모니터링"}], "contacts": [{"dept": "도시건설위원회", "rank": "위원장", "name": "최환석", "email": "hansol7737@hanmail.net", "phone": "010-5601-0876"}, {"dept": "도시건설위원회", "rank": "부위원장", "name": "박수경", "email": "psg004@hanmail.net", "phone": "010-7739-0958"}, {"dept": "도시건설위원회", "rank": "위원", "name": "김귀선", "email": "guisun0426@hanmail.net", "phone": "010-3646-8065"}, {"dept": "도시건설위원회", "rank": "위원", "name": "유창훈", "email": "ych3961@gmail.com", "phone": "010-3448-5624"}, {"dept": "도시건설위원회", "rank": "위원", "name": "최원석", "email": "bronsky1979@gmail.com", "phone": "010-4605-1665"}, {"dept": "도시건설위원회", "rank": "위원", "name": "문차복", "email": "chbmoon2@daum.net", "phone": "010-3633-0333"}, {"dept": "도시건설위원회", "rank": "위원", "name": "박유정", "email": "divai0128@naver.com", "phone": "010-5263-0854"}]}, {"city": "순천시", "province": "전라남도", "total_budget": 3498639.0, "budget_items": [{"no": 207, "province": "전라남도", "city": "순천시", "dept": "환경관리과", "category": "모니터링", "project": "악취 시료채취용 테들러백 구입", "amount": 0, "keyword": "악취"}, {"no": 208, "province": "전라남도", "city": "순천시", "dept": "환경관리과", "category": "모니터링", "project": "각종 시료(대기, 수질, 토양 등) 오염도 검사 수수료", "amount": 0, "keyword": "대기, 모니터링"}, {"no": 209, "province": "전라남도", "city": "순천시", "dept": "환경관리과", "category": "대기 관리", "project": "대기보전 정책 사업 (대기환경보전 총괄)", "amount": 1112139.0, "keyword": "대기"}, {"no": 210, "province": "전라남도", "city": "순천시", "dept": "동물자원과", "category": "악취 관리", "project": "축산악취개선사업 (공모사업 연계)", "amount": 1148000.0, "keyword": "악취"}, {"no": 211, "province": "전라남도", "city": "순천시", "dept": "동물자원과", "category": "모니터링", "project": "악취측정 ICT 기계장비 지원 (농가 센서 등)", "amount": 20000.0, "keyword": "악취, 모니터링"}, {"no": 212, "province": "전라남도", "city": "순천시", "dept": "동물자원과", "category": "모니터링", "project": "악취시료 자동채취장치 유지비 및 통신비", "amount": 4000.0, "keyword": "악취, 모니터링"}, {"no": 213, "province": "전라남도", "city": "순천시", "dept": "동물자원과", "category": "악취 관리", "project": "축산농장 악취저감제 공급 지원", "amount": 262500.0, "keyword": "악취"}, {"no": 214, "province": "전라남도", "city": "순천시", "dept": "동물자원과", "category": "악취 관리", "project": "축산농장 악취저감시설 지원", "amount": 30000.0, "keyword": "악취"}, {"no": 215, "province": "전라남도", "city": "순천시", "dept": "동물자원과", "category": "환경 개선", "project": "가축분뇨 환경개선 지원", "amount": 170000.0, "keyword": "환경"}, {"no": 216, "province": "전라남도", "city": "순천시", "dept": "하수도과", "category": "관제/모니터링", "project": "소규모 하수처리장 원격제어시스템 구축 (5개소)", "amount": 200000.0, "keyword": "관제, 모니터링"}, {"no": 217, "province": "전라남도", "city": "순천시", "dept": "하수도과", "category": "기술진단", "project": "소규모 공공하수처리시설 기술진단 용역", "amount": 32000.0, "keyword": "기술진단"}, {"no": 218, "province": "전라남도", "city": "순천시", "dept": "하수도과", "category": "환경 관리", "project": "소규모 공공하수처리시설 관리대행비", "amount": 500000.0, "keyword": "하수관로, 환경"}, {"no": 219, "province": "전라남도", "city": "순천시", "dept": "하수도과", "category": "시설 교체", "project": "남제동 하수정비시설 교체", "amount": 20000.0, "keyword": "하수관로"}], "contacts": [{"dept": "도시건설위원회", "rank": "위원장", "name": "이향기", "email": "gih2222@naver.com", "phone": "010-2367-0034"}, {"dept": "도시건설위원회", "rank": "부위원장", "name": "정광현", "email": "mcbb1126@gmail.com", "phone": "010-9214-9221"}, {"dept": "도시건설위원회", "rank": "위원", "name": "나안수", "email": "nareean@hanmail.net", "phone": "010-2909-3110"}, {"dept": "도시건설위원회", "rank": "위원", "name": "정홍준", "email": "jung2227@naver.com", "phone": "010-4399-8822"}, {"dept": "도시건설위원회", "rank": "위원", "name": "박계수", "email": "pakgsu@hanmail.net", "phone": "010-3642-2884"}, {"dept": "도시건설위원회", "rank": "위원", "name": "양동진", "email": "ydj0919@naver.com", "phone": "010-4632-7108"}, {"dept": "도시건설위원회", "rank": "의원", "name": "이세은", "email": "bada0521@naver.com", "phone": "010-2792-8300"}, {"dept": "도시건설위원회", "rank": "의원", "name": "장경원", "email": "tree8185@naver.com", "phone": "010-3614-2505"}]}, {"city": "여수시", "province": "전라남도", "total_budget": 2538845.0, "budget_items": [{"no": 230, "province": "전라남도", "city": "여수시", "dept": "산단환경관리과", "category": "모니터링", "project": "여수산단 악취시료 자동채취장치 유지관리 (운영 및 통신비)", "amount": 55000.0, "keyword": "악취, 모니터링"}, {"no": 231, "province": "전라남도", "city": "여수시", "dept": "상수도과", "category": "모니터링", "project": "악취시료 자동채취장치 소모품(센서 등) 교체", "amount": 45000.0, "keyword": "악취, 모니터링"}, {"no": 232, "province": "전라남도", "city": "여수시", "dept": "산단환경관리과", "category": "모니터링", "project": "화양농공단지 악취모니터링 시스템 유지관리", "amount": 25000.0, "keyword": "악취, 모니터링"}, {"no": 233, "province": "전라남도", "city": "여수시", "dept": "상수도과", "category": "모니터링", "project": "화양농공단지 악취모니터링 시스템 소모품 교체", "amount": 12500.0, "keyword": "악취, 모니터링"}, {"no": 234, "province": "전라남도", "city": "여수시", "dept": "산단환경관리과", "category": "관제", "project": "환경·안전 통합관제센터 시설물 유지관리 (청소 및 운영물품)", "amount": 19270.0, "keyword": "관제"}, {"no": 235, "province": "전라남도", "city": "여수시", "dept": "상수도과", "category": "악취 관리", "project": "이동식 악취시료 자동채취장치 및 차량 유지관리", "amount": 3000.0, "keyword": "악취, 모니터링"}, {"no": 236, "province": "전라남도", "city": "여수시", "dept": "상수도과", "category": "악취 관리", "project": "산단 배출업소 악취 오염도 검사 의뢰 및 채취백 구입", "amount": 4400.0, "keyword": "악취"}, {"no": 237, "province": "전라남도", "city": "여수시", "dept": "기후생태과", "category": "모니터링", "project": "대기 및 환경 모니터링 운영 (관련 소모품 및 유지비)", "amount": 4000.0, "keyword": "모니터링, 환경"}, {"no": 238, "province": "전라남도", "city": "여수시", "dept": "기후생태과", "category": "모니터링", "project": "온실가스 자율감축 지역행동계획 모니터링", "amount": 0, "keyword": "모니터링"}, {"no": 239, "province": "전라남도", "city": "여수시", "dept": "기후생태과", "category": "감시단", "project": "배출사업장 민·관 합동단속 (민간인 실비 보상)", "amount": 675.0, "keyword": "감시단"}, {"no": 240, "province": "전라남도", "city": "여수시", "dept": "하수도과", "category": "기술진단", "project": "소규모 공공하수처리시설 기술진단 수수료", "amount": 0, "keyword": "기술진단"}, {"no": 241, "province": "전라남도", "city": "여수시", "dept": "하수도과", "category": "시설 관리", "project": "소규모 공공하수처리시설 BTL 운영 관리비", "amount": 2370000.0, "keyword": "하수관로"}], "contacts": [{"dept": "환경복지위원회", "rank": "위원장", "name": "최정필", "email": "cjp1111@naver.com", "phone": "010-9220-7080"}, {"dept": "환경복지위원회", "rank": "부위원장", "name": "김채경", "email": "rose8956@hanmail.net", "phone": "010-9474-8969"}, {"dept": "환경복지위원회", "rank": "위원", "name": "송하진", "email": "hjs1510@hanmail.net", "phone": "010-6694-1510"}, {"dept": "환경복지위원회", "rank": "위원", "name": "강현태", "email": "kht7788@hanmail.net", "phone": "010-3999-5991"}, {"dept": "환경복지위원회", "rank": "위원", "name": "민덕희", "email": "dukhe89@hanmail.net", "phone": "010-6791-0474"}, {"dept": "환경복지위원회", "rank": "위원", "name": "박영평", "email": "today115@hanmail.net", "phone": "010-7447-8845"}, {"dept": "환경복지위원회", "rank": "의원", "name": "이석주", "email": "skktf@hanmail.net", "phone": "010-7474-1616"}, {"dept": "환경복지위원회", "rank": "의원", "name": "홍현숙", "email": "gustnr1309@naver.com", "phone": "010-4159-7604"}]}, {"city": "정읍시", "province": "전라남도", "total_budget": 4484321.0, "budget_items": [{"no": 172, "province": "전라남도", "city": "정읍시", "dept": "환경정책과", "category": "모니터링", "project": "무인악취포집기 구입 (자산취득비)", "amount": 150000.0, "keyword": "악취, 모니터링"}, {"no": 173, "province": "전라남도", "city": "정읍시", "dept": "환경정책과", "category": "모니터링", "project": "이동식 악취측정 및 포집차량 유지관리비 (1대)", "amount": 30000.0, "keyword": "악취, 모니터링"}, {"no": 174, "province": "전라남도", "city": "정읍시", "dept": "환경정책과", "category": "모니터링", "project": "무인악취포집기 이동 및 유지관리비", "amount": 40000.0, "keyword": "모니터링"}, {"no": 175, "province": "전라남도", "city": "정읍시", "dept": "환경정책과", "category": "모니터링", "project": "무인악취포집기 데이터 통신요금 (42개소)", "amount": 6048.0, "keyword": "모니터링"}, {"no": 176, "province": "전라남도", "city": "정읍시", "dept": "환경정책과", "category": "모니터링", "project": "장학천 화학사고 사후환경영향조사 수서생물 모니터링 용역", "amount": 22000.0, "keyword": "모니터링"}, {"no": 177, "province": "전라남도", "city": "정읍시", "dept": "자원순환과", "category": "감시단", "project": "제1산업단지 및 환경기초시설 주변 환경감시 인부임", "amount": 28703.0, "keyword": "감시단"}, {"no": 178, "province": "전라남도", "city": "정읍시", "dept": "자원순환과", "category": "기술진단", "project": "분뇨 및 가축분뇨공공처리시설 악취개선공사 실시설계용역", "amount": 80000.0, "keyword": "악취, 기술진단"}, {"no": 179, "province": "전라남도", "city": "정읍시", "dept": "축산과", "category": "악취 관리", "project": "축산악취 저감시설 지원사업 (액비순환시스템 등 50% 지원)", "amount": 880000.0, "keyword": "악취"}, {"no": 180, "province": "전라남도", "city": "정읍시", "dept": "축산과", "category": "모니터링", "project": "축산분야 ICT 융복합 지원사업 (환경관리 등)", "amount": 2285487.0, "keyword": "모니터링"}, {"no": 181, "province": "전라남도", "city": "정읍시", "dept": "축산과", "category": "관제", "project": "축산차량 무선인식장치(GPS) 통신료 및 상시전원 공급체계 구축", "amount": 104782.0, "keyword": "관제"}, {"no": 182, "province": "전라남도", "city": "정읍시", "dept": "축산과", "category": "감시단", "project": "축산악취 기동처리반 운영 인부임", "amount": 29968.0, "keyword": "감시단"}, {"no": 183, "province": "전라남도", "city": "정읍시", "dept": "상하수도사업소", "category": "모니터링", "project": "상수원 수질 관리 모니터링 근무자 인건비", "amount": 27333.0, "keyword": "모니터링"}, {"no": 184, "province": "전라남도", "city": "정읍시", "dept": "상하수도사업소", "category": "기술진단", "project": "상수도관망 기술진단 용역", "amount": 800000.0, "keyword": "기술진단"}], "contacts": [{"dept": "경제산업위원회", "rank": "위원장", "name": "오명제", "email": "ohmj9446@naver.com", "phone": "010-9446-7824"}, {"dept": "경제산업위원회", "rank": "부위원장", "name": "송기순", "email": "gss0306@daum.net", "phone": "010-3680-8553"}, {"dept": "경제산업위원회", "rank": "위원", "name": "고경윤", "email": "kky7468@daum.net", "phone": "010-3682-7468"}, {"dept": "경제산업위원회", "rank": "위원", "name": "이도형", "email": "shdh4@hanmail.net", "phone": "010-7252-6479"}, {"dept": "경제산업위원회", "rank": "위원", "name": "이상길", "email": "hilee1010@hanmail.net", "phone": "010-4602-1010"}, {"dept": "경제산업위원회", "rank": "위원", "name": "정상철", "email": "autorpm@naver.com", "phone": "010-8669-7090"}, {"dept": "경제산업위원회", "rank": "위원", "name": "최재기", "email": "choi4963@naver.com", "phone": "010-6616-4963"}, {"dept": "경제산업위원회", "rank": "위원", "name": "서향경", "email": "815khs@hanmail.net", "phone": "010-8829-4523"}]}, {"city": "김제시", "province": "전라북도", "total_budget": 641862.0, "budget_items": [{"no": 260, "province": "전라북도", "city": "김제시", "dept": "환경과", "category": "감시단", "project": "미세먼지 발생 불법행위 조사 및 감시단 운영", "amount": 134000.0, "keyword": "감시단"}, {"no": 261, "province": "전라북도", "city": "김제시", "dept": "환경과", "category": "감시단", "project": "악취배출원조사 및 감시단 운영", "amount": 55294.0, "keyword": "악취, 감시단"}, {"no": 262, "province": "전라북도", "city": "김제시", "dept": "환경과", "category": "모니터링", "project": "무인악취포집기 유지보수 용역 및 통신요금", "amount": 23770.0, "keyword": "악취, 모니터링"}, {"no": 263, "province": "전라북도", "city": "김제시", "dept": "환경과", "category": "모니터링", "project": "액비저장시설 수질검사 및 모니터링 용역", "amount": 22000.0, "keyword": "모니터링"}, {"no": 264, "province": "전라북도", "city": "김제시", "dept": "환경과", "category": "모니터링", "project": "무인악취 측정 포집기 신규 구입", "amount": 30000.0, "keyword": "악취, 모니터링"}, {"no": 265, "province": "전라북도", "city": "김제시", "dept": "환경과", "category": "악취 관리", "project": "악취저감 미생물제 지원 (보조사업)", "amount": 283200.0, "keyword": "악취"}, {"no": 266, "province": "전라북도", "city": "김제시", "dept": "환경과", "category": "악취 관리", "project": "악취배출시설 검사 수수료 및 유지보수", "amount": 9240.0, "keyword": "악취"}, {"no": 267, "province": "전라북도", "city": "김제시", "dept": "환경과", "category": "악취 관리", "project": "준도심권 악취민원 다수발생 축사 매입사업", "amount": 9000.0, "keyword": "악취"}, {"no": 268, "province": "전라북도", "city": "김제시", "dept": "환경과", "category": "관제", "project": "악취배출원 단속차량 임차 및 운영", "amount": 14000.0, "keyword": "관제, 악취"}, {"no": 269, "province": "전라북도", "city": "김제시", "dept": "자원순환과", "category": "모니터링", "project": "악취 모니터링 시스템 유지관리 및 센서 교체", "amount": 2788.0, "keyword": "악취, 모니터링"}, {"no": 270, "province": "전라북도", "city": "김제시", "dept": "자원순환과", "category": "모니터링", "project": "폐기물 배출업소 악취검사 및 포집백 구입", "amount": 2570.0, "keyword": "악취, 모니터링"}, {"no": 271, "province": "전라북도", "city": "김제시", "dept": "축산진흥과", "category": "악취 관리", "project": "악취저감 안개분무시설 지원사업", "amount": 56000.0, "keyword": "악취"}, {"no": 272, "province": "전라북도", "city": "김제시", "dept": "축산진흥과", "category": "교육/진단", "project": "축산악취 저감교육 및 의식 제고", "amount": 0, "keyword": "악취, 기술진단"}], "contacts": [{"dept": "문화도시위원회", "rank": "위원장", "name": "오승경", "email": "osk691216@naver.com", "phone": "010-8642-5252"}, {"dept": "문화도시위원회", "rank": "부위원장", "name": "양운엽", "email": "yuy6110@hanmail.net", "phone": "010-3679-6110"}, {"dept": "문화도시위원회", "rank": "위원", "name": "이병철", "email": "6440252@hanmail.net", "phone": "010-5644-0252"}, {"dept": "문화도시위원회", "rank": "위원", "name": "김주택", "email": "jutack1@naver.com", "phone": "010-6785-2524"}, {"dept": "문화도시위원회", "rank": "위원", "name": "황배연", "email": "0410jms@naver.com", "phone": "010-9437-3889"}, {"dept": "문화도시위원회", "rank": "위원", "name": "전수관", "email": "tsmt8789@naver.com", "phone": "010-8640-4699"}]}, {"city": "전주시", "province": "전라북도", "total_budget": 470360.0, "budget_items": [{"no": 252, "province": "전라북도", "city": "전주시", "dept": "환경위생과", "category": "모니터링", "project": "혁신도시 주민 악취모니터링단 운영", "amount": 12320.0, "keyword": "악취, 모니터링"}, {"no": 253, "province": "전라북도", "city": "전주시", "dept": "환경위생과", "category": "모니터링", "project": "혁신도시 악취모니터링 간담회 운영 등", "amount": 0, "keyword": "악취, 모니터링"}, {"no": 254, "province": "전라북도", "city": "전주시", "dept": "환경위생과", "category": "모니터링", "project": "악취포집 및 분석 검사비용", "amount": 11520.0, "keyword": "악취"}, {"no": 255, "province": "전라북도", "city": "전주시", "dept": "환경위생과", "category": "모니터링", "project": "악취모니터링단 활동비 지급", "amount": 11520.0, "keyword": "모니터링"}, {"no": 256, "province": "전라북도", "city": "전주시", "dept": "환경위생과", "category": "감시단", "project": "산업단지 민간환경감시단 활동비", "amount": 48000.0, "keyword": "감시단"}, {"no": 257, "province": "전라북도", "city": "전주시", "dept": "환경위생과", "category": "악취 관리", "project": "혁신도시 악취저감 지원사업", "amount": 250000.0, "keyword": "악취"}, {"no": 258, "province": "전라북도", "city": "전주시", "dept": "자원순환과", "category": "악취 관리", "project": "폐기물 처리시설 악취방지 시설 개선", "amount": 27000.0, "keyword": "악취"}, {"no": 259, "province": "전라북도", "city": "전주시", "dept": "기후변화대응과", "category": "감시단", "project": "미세먼지 불법배출 단속원 운영 (불법배출 감시)", "amount": 110000.0, "keyword": "감시단"}], "contacts": [{"dept": "복지환경위원회", "rank": "위원장", "name": "김윤철", "email": "galmokbi56@naver.com", "phone": "010-9444-4062"}, {"dept": "복지환경위원회", "rank": "부위원장", "name": "김정명", "email": "jm0322kim@naver.com", "phone": "010-9944-5214"}, {"dept": "복지환경위원회", "rank": "위원", "name": "양영환", "email": "yang5910@naver.com", "phone": "010-3565-6770"}, {"dept": "복지환경위원회", "rank": "위원", "name": "온혜정", "email": "ohj5425@hanmail.net", "phone": "010-5610-9435"}, {"dept": "복지환경위원회", "rank": "위원", "name": "이국", "email": "cozy1777@daum.net", "phone": "010-4656-1777"}, {"dept": "복지환경위원회", "rank": "위원", "name": "채영병", "email": "kbacenter@hanmail.net", "phone": "010-4464-1866"}, {"dept": "복지환경위원회", "rank": "위원", "name": "천서영", "email": "gksghk1100@naver.com", "phone": "010-2649-1100"}, {"dept": "복지환경위원회", "rank": "위원", "name": "최주만", "email": "atae2006@hanmail.net", "phone": "010-6770-2318"}]}, {"city": "공주시", "province": "충청남도", "total_budget": 1877000.0, "budget_items": [{"no": 348, "province": "충청남도", "city": "공주시", "dept": "환경과", "category": "모니터링", "project": "대기오염 자동측정망 및 미세먼지 알림판 유지관리", "amount": 56000.0, "keyword": "모니터링"}, {"no": 349, "province": "충청남도", "city": "공주시", "dept": "환경과", "category": "감시단", "project": "미세먼지 불법배출 민간감시단 운영 (인건비 등)", "amount": 134000.0, "keyword": "감시단"}, {"no": 350, "province": "충청남도", "city": "공주시", "dept": "환경과", "category": "악취 관리", "project": "소규모 사업장 방지시설 설치 지원 (악취 저감 포함)", "amount": 240000.0, "keyword": "악취"}, {"no": 351, "province": "충청남도", "city": "공주시", "dept": "축산과", "category": "악취 관리", "project": "축산악취개선사업 (ICT 기계·장비 및 시설 지원)", "amount": 680000.0, "keyword": "악취, 모니터링"}, {"no": 352, "province": "충청남도", "city": "공주시", "dept": "축산과", "category": "모니터링", "project": "축산악취 측정 ICT 장비 통신비 및 유지관리", "amount": 12000.0, "keyword": "악취, 모니터링"}, {"no": 353, "province": "충청남도", "city": "공주시", "dept": "축산과", "category": "기술진단", "project": "가축분뇨 처리시설 정밀 기술진단 및 운영 컨설팅", "amount": 35000.0, "keyword": "기술진단"}, {"no": 354, "province": "충청남도", "city": "공주시", "dept": "상하수도과", "category": "기술진단", "project": "공공하수처리시설 및 관로 정밀 기술진단 용역", "amount": 450000.0, "keyword": "기술진단, 하수"}, {"no": 355, "province": "충청남도", "city": "공주시", "dept": "상하수도과", "category": "관제", "project": "상하수도 통합 관제 시스템 및 원격검심 유지관리", "amount": 185000.0, "keyword": "관제, 모니터링"}, {"no": 356, "province": "충청남도", "city": "공주시", "dept": "자원순환과", "category": "모니터링", "project": "폐기물 처리시설(소각/매립) 주변 환경영향조사", "amount": 85000.0, "keyword": "모니터링"}], "contacts": [{"dept": "산업건설위원회", "rank": "위원장", "name": "강현철", "email": "kanghc0559@naver.com", "phone": "010-6563-0559"}, {"dept": "산업건설위원회", "rank": "부위원장", "name": "구본길", "email": "gbg7965@naver.com", "phone": "010-3720-7965"}, {"dept": "산업건설위원회", "rank": "위원", "name": "송영월", "email": "syw399@hanmail.net", "phone": "010-9401-8119"}, {"dept": "산업건설위원회", "rank": "위원", "name": "서승열", "email": "se5182@hanmail.net", "phone": "010-4473-3366"}, {"dept": "산업건설위원회", "rank": "위원", "name": "이용성", "email": "lys0574@hanmail.net", "phone": "010-9223-0574"}]}, {"city": "논산시", "province": "충청남도", "total_budget": 663856.0, "budget_items": [{"no": 338, "province": "충청남도", "city": "논산시", "dept": "환경과", "category": "모니터링", "project": "무인악취포집기 및 시스템 유지보수 용역", "amount": 10000.0, "keyword": "악취, 모니터링"}, {"no": 339, "province": "충청남도", "city": "논산시", "dept": "환경과", "category": "모니터링", "project": "무인악취포집기 및 미세먼지 알림판 시설 유지비", "amount": 10000.0, "keyword": "악취, 모니터링"}, {"no": 340, "province": "충청남도", "city": "논산시", "dept": "환경과", "category": "악취 관리", "project": "악취시료분석 수수료", "amount": 800.0, "keyword": "악취"}, {"no": 341, "province": "충청남도", "city": "논산시", "dept": "축수산과", "category": "악취 관리", "project": "축산악취 저감제 지원 (보조)", "amount": 175000.0, "keyword": "악취"}, {"no": 342, "province": "충청남도", "city": "논산시", "dept": "축수산과", "category": "악취 관리", "project": "축산악취개선 지원 (자체)", "amount": 170000.0, "keyword": "악취"}, {"no": 343, "province": "충청남도", "city": "논산시", "dept": "축수산과", "category": "악취 관리", "project": "축산분뇨 악취저감용 미생물 배양종균 지원", "amount": 100000.0, "keyword": "악취, 가축분뇨"}, {"no": 344, "province": "충청남도", "city": "논산시", "dept": "축수산과", "category": "악취 관리", "project": "취약지역 악취저감제 지원", "amount": 70000.0, "keyword": "악취"}, {"no": 345, "province": "충청남도", "city": "논산시", "dept": "축수산과", "category": "모니터링", "project": "악취측정 ICT 기계장비 통신료", "amount": 1056.0, "keyword": "악취, 모니터링"}, {"no": 346, "province": "충청남도", "city": "논산시", "dept": "자원순환과", "category": "기술진단", "project": "생활폐기물 소각시설 기술진단 수수료", "amount": 127000.0, "keyword": "기술진단"}, {"no": 347, "province": "충청남도", "city": "논산시", "dept": "상하수도과", "category": "모니터링", "project": "공공하수도 및 하수처리시설 모니터링 관리", "amount": 0, "keyword": "모니터링"}], "contacts": [{"dept": "산업건설위원회", "rank": "위원장", "name": "홍태의", "email": "hte8843@naver.com", "phone": "010-8929-8843"}, {"dept": "산업건설위원회", "rank": "부위원장", "name": "윤금숙", "email": "yoongumsuk@naver.com", "phone": "010-8813-4110"}, {"dept": "산업건설위원회", "rank": "위원", "name": "김남충", "email": "xdhwlr@naver.com", "phone": "010-4420-2837"}, {"dept": "산업건설위원회", "rank": "위원", "name": "서원", "email": "carasina@naver.com", "phone": "010-3735-5001"}, {"dept": "산업건설위원회", "rank": "위원", "name": "장진호", "email": "jinho2345@naver.com", "phone": "010-2420-2453"}, {"dept": "산업건설위원회", "rank": "위원", "name": "김종욱", "email": "7362824@naver.com", "phone": "010-5458-2824"}]}, {"city": "당진시", "province": "충청남도", "total_budget": 740000.0, "budget_items": [{"no": 315, "province": "충청남도", "city": "당진시", "dept": "기후환경과", "category": "모니터링", "project": "악취 무인자동포집기 유지관리 및 소모품 교체", "amount": 38000.0, "keyword": "악취, 모니터링"}, {"no": 316, "province": "충청남도", "city": "당진시", "dept": "기후환경과", "category": "감시단", "project": "미세먼지 및 악취 불법배출 민간감시단", "amount": 192000.0, "keyword": "감시단, 악취"}, {"no": 317, "province": "충청남도", "city": "당진시", "dept": "기후환경과", "category": "관제", "project": "산업단지 주변 대기/악취 통합 관제 시스템 운영", "amount": 65000.0, "keyword": "관제, 모니터링"}, {"no": 318, "province": "충청남도", "city": "당진시", "dept": "축산지원과", "category": "악취 관리", "project": "깨끗한 축산농장 조성 및 악취저감 장비 지원", "amount": 410000.0, "keyword": "악취, ICT"}, {"no": 319, "province": "충청남도", "city": "당진시", "dept": "자원순환과", "category": "기술진단", "project": "폐기물 처리시설 사후 환경영향조사 및 진단", "amount": 35000.0, "keyword": "기술진단, 모니터링"}], "contacts": [{"dept": "산업건설위원회", "rank": "위원장", "name": "윤명수", "email": "su2323@naver.com", "phone": "010-2300-2030"}, {"dept": "산업건설위원회", "rank": "부위원장", "name": "전영옥", "email": "jyo4972@naver.com", "phone": "010-8813-4972"}, {"dept": "산업건설위원회", "rank": "위원", "name": "김명진", "email": "mjkim5102@hanmail.net", "phone": "010-5449-5102"}, {"dept": "산업건설위원회", "rank": "위원", "name": "최연숙", "email": "jaram3653@naver.com", "phone": "010-9485-0140"}, {"dept": "산업건설위원회", "rank": "위원", "name": "김명회", "email": "mhkim6704@hanmail.net", "phone": "010-6809-3477"}, {"dept": "산업건설위원회", "rank": "위원", "name": "김선호", "email": "kimsh6280@hanmail.net", "phone": "010-9621-9609"}, {"dept": "산업건설위원회", "rank": "위원", "name": "심의수", "email": "uisu1698@hanmail.net", "phone": "010-8803-9876"}]}, {"city": "보령시", "province": "충청남도", "total_budget": 395500.0, "budget_items": [{"no": 330, "province": "충청남도", "city": "보령시", "dept": "기후환경과", "category": "기술진단", "project": "보령가축분뇨 공공처리시설 내진성능평가 용역", "amount": 22000.0, "keyword": "기술진단, 가축분뇨"}, {"no": 331, "province": "충청남도", "city": "보령시", "dept": "기후환경과", "category": "기술진단", "project": "가축사육제한구역 지형도면 재조사 용역", "amount": 20000.0, "keyword": "기술진단, 악취"}, {"no": 332, "province": "충청남도", "city": "보령시", "dept": "기후환경과", "category": "모니터링", "project": "대기오염 자동측정망 운영 관리 (유지보수 등)", "amount": 48000.0, "keyword": "모니터링, 대기"}, {"no": 333, "province": "충청남도", "city": "보령시", "dept": "기후환경과", "category": "모니터링", "project": "공공수역 수질자동측정망 운영 관리", "amount": 15000.0, "keyword": "모니터링, 수질"}, {"no": 334, "province": "충청남도", "city": "보령시", "dept": "기후환경과", "category": "감시단", "project": "미세먼지 불법배출 민간감시단 운영", "amount": 148500.0, "keyword": "감시단"}, {"no": 335, "province": "충청남도", "city": "보령시", "dept": "기후환경과", "category": "악취 관리", "project": "소규모 사업장 방지시설 설치 지원 (악취 저감 포함)", "amount": 120000.0, "keyword": "악취, 방지시설"}, {"no": 336, "province": "충청남도", "city": "보령시", "dept": "자원순환과", "category": "모니터링", "project": "라돈 측정기 대여 및 모니터링 관리", "amount": 2000.0, "keyword": "모니터링"}, {"no": 337, "province": "충청남도", "city": "보령시", "dept": "자원순환과", "category": "감시단", "project": "방치폐기물 처리 및 감시 활동 지원", "amount": 20000.0, "keyword": "감시단"}], "contacts": [{"dept": "경제개발위원회", "rank": "위원장", "name": "조장현", "email": "sign212@hanmail.net", "phone": "010-3339-6688"}, {"dept": "경제개발위원회", "rank": "부위원장", "name": "성태용", "email": "ty5453@daum.net", "phone": "010-5453-6599"}, {"dept": "경제개발위원회", "rank": "위원", "name": "김충호", "email": "rlacndgh01@naver.com", "phone": "010-6425-2000"}, {"dept": "경제개발위원회", "rank": "위원", "name": "박상모", "email": "psm9478@naver.com", "phone": "010-6411-9478"}, {"dept": "경제개발위원회", "rank": "위원", "name": "장진호", "email": "kjh99mmm@daum.net", "phone": "010-2774-4407"}]}, {"city": "서산시", "province": "충청남도", "total_budget": 661400.0, "budget_items": [{"no": 320, "province": "충청남도", "city": "서산시", "dept": "기후환경대기과", "category": "모니터링", "project": "실시간 악취 모니터링 시스템 유지관리 (대산산단 등)", "amount": 48000.0, "keyword": "악취, 모니터링"}, {"no": 321, "province": "충청남도", "city": "서산시", "dept": "기후환경대기과", "category": "모니터링", "project": "대기오염 자동측정망 및 전광판 운영관리", "amount": 120000.0, "keyword": "대기, 모니터링"}, {"no": 322, "province": "충청남도", "city": "서산시", "dept": "기후환경대기과", "category": "감시단", "project": "미세먼지 불법배출 민간감시단 운영 (인건비 등)", "amount": 165400.0, "keyword": "감시단"}, {"no": 323, "province": "충청남도", "city": "서산시", "dept": "기후환경대기과", "category": "감시단", "project": "환경오염행위 신고포상금 및 민간감시 활동 지원", "amount": 15000.0, "keyword": "감시단"}, {"no": 324, "province": "충청남도", "city": "서산시", "dept": "기후환경대기과", "category": "모니터링", "project": "유해화학물질 유출 사고 대응 모니터링 장비 유지", "amount": 24000.0, "keyword": "모니터링"}, {"no": 325, "province": "충청남도", "city": "서산시", "dept": "기후환경대기과", "category": "관제/모니터링", "project": "기후변화 대응 스마트 환경 관제 플랫폼 유지보수", "amount": 35000.0, "keyword": "관제, 모니터링"}, {"no": 326, "province": "충청남도", "city": "서산시", "dept": "환경생태과", "category": "모니터링", "project": "생태계 서비스지불제 계약 이행 모니터링 용역", "amount": 22000.0, "keyword": "모니터링"}, {"no": 327, "province": "충청남도", "city": "서산시", "dept": "자원순환과", "category": "모니터링", "project": "환경종합타운 주변 환경영향조사 및 모니터링", "amount": 72000.0, "keyword": "모니터링"}, {"no": 328, "province": "충청남도", "city": "서산시", "dept": "상하수도과", "category": "기술진단", "project": "공공하수처리시설 및 폐수처리장 기술진단 용역", "amount": 45000.0, "keyword": "기술진단"}, {"no": 329, "province": "충청남도", "city": "서산시", "dept": "상하수도과", "category": "관제/모니터링", "project": "상하수도 통합 관제 시스템 및 TMS 유지관리", "amount": 115000.0, "keyword": "관제, 모니터링"}], "contacts": [{"dept": "산업건설위원회", "rank": "위원장", "name": "안동석", "email": "adongs5435@naver.com", "phone": "010-5435-6852"}, {"dept": "산업건설위원회", "rank": "부위원장", "name": "김용경", "email": "yk9358@naver.com", "phone": "010-5404-2675"}, {"dept": "산업건설위원회", "rank": "위원", "name": "문수기", "email": "lawchild@hanmail.net", "phone": "010-8720-2544"}, {"dept": "산업건설위원회", "rank": "위원", "name": "안원기", "email": "srsoccer22@hanmail.net", "phone": "010-9659-9000"}, {"dept": "산업건설위원회", "rank": "위원", "name": "안효돈", "email": "seaweter2@hanmail.net", "phone": "010-2466-3508"}, {"dept": "산업건설위원회", "rank": "위원", "name": "이수의", "email": "leesueui@hanmail.net", "phone": "010-5407-4100"}, {"dept": "산업건설위원회", "rank": "위원", "name": "한석화", "email": "a01071561261@gmail.com", "phone": "010-7156-1261"}]}, {"city": "아산시", "province": "충청남도", "total_budget": 1735400.0, "budget_items": [{"no": 310, "province": "충청남도", "city": "아산시", "dept": "환경보전과", "category": "모니터링", "project": "악취 모니터링 시스템 유지관리 (센서 및 통신비)", "amount": 52000.0, "keyword": "악취, 모니터링"}, {"no": 311, "province": "충청남도", "city": "아산시", "dept": "환경보전과", "category": "감시단", "project": "민간 환경 감시단 운영 (산단 및 상습 민원지역)", "amount": 168400.0, "keyword": "감시단"}, {"no": 312, "province": "충청남도", "city": "아산시", "dept": "환경보전과", "category": "악취 관리", "project": "소규모 사업장 방지시설 설치 지원 (악취 저감)", "amount": 850000.0, "keyword": "악취, 방지시설"}, {"no": 313, "province": "충청남도", "city": "아산시", "dept": "축산과", "category": "악취 관리", "project": "축산 악취 저감 시설 및 미생물제 지원", "amount": 620000.0, "keyword": "악취, 가축분뇨"}, {"no": 314, "province": "충청남도", "city": "아산시", "dept": "수도사업소", "category": "기술진단", "project": "공공하수처리시설 악취 기술진단 용역", "amount": 45000.0, "keyword": "악취, 기술진단"}], "contacts": [{"dept": "문화복지환경위원회", "rank": "위원장", "name": "이춘호", "email": "daeryuk2002@hanmail.net", "phone": "010-3297-9657"}, {"dept": "문화복지환경위원회", "rank": "부위원장", "name": "김은아", "email": "eunah860531@naver.com", "phone": "010-3457-0531"}, {"dept": "문화복지환경위원회", "rank": "위원", "name": "맹의석", "email": "hdasan@nate.com", "phone": "010-5000-1122"}, {"dept": "문화복지환경위원회", "rank": "위원", "name": "천철호", "email": "cjfghsp25@hanmail.net", "phone": "010-3417-1041"}, {"dept": "문화복지환경위원회", "rank": "위원", "name": "김미성", "email": "mskk7542@gmail.com", "phone": "010-3700-7542"}]}, {"city": "천안시", "province": "충청남도", "total_budget": 19095667.0, "budget_items": [{"no": 296, "province": "충청남도", "city": "천안시", "dept": "환경정책과", "category": "모니터링/감시단", "project": "소규모 사업장 방지시설 지원, 미세먼지/악취 감시단 운영", "amount": 4929287.0, "keyword": "악취, 감시단, 모니터링"}, {"no": 297, "province": "충청남도", "city": "천안시", "dept": "축산과", "category": "악취 관리", "project": "스마트 농업 기술 도입, 축산 악취 저감 시설 및 미생물 지원", "amount": 14166380.0, "keyword": "악취, 모니터링"}, {"no": 298, "province": "충청남도", "city": "천안시", "dept": "동남구/서북구 환경위생과", "category": "감시단/모니터링", "project": "지역구 내 악취·소음 민원 현장 점검 및 지도 단속", "amount": 0, "keyword": "악취, 감시단"}], "contacts": [{"dept": "경제산업위원회", "rank": "위원장", "name": "강성기", "email": "ksg1079@naver.com", "phone": "010-5433-2063"}, {"dept": "경제산업위원회", "rank": "부위원장", "name": "정선희", "email": "byesunny@naver.com", "phone": "010-9481-0757"}, {"dept": "경제산업위원회", "rank": "위원", "name": "김길자", "email": "rlfwk6304@hanmail.net", "phone": "010-5423-7359"}, {"dept": "경제산업위원회", "rank": "위원", "name": "김철환", "email": "victorykch@hanmail.net", "phone": "010-8510-4005"}, {"dept": "경제산업위원회", "rank": "위원", "name": "배성민", "email": "nano389@hanmail.net", "phone": "010-4041-8216"}, {"dept": "경제산업위원회", "rank": "위원", "name": "복아영", "email": "ahyoung0301@hanmail.net", "phone": "010-4713-0079"}, {"dept": "경제산업위원회", "rank": "위원", "name": "이지원", "email": "yilul@naver.com", "phone": "010-3424-9070"}]}, {"city": "청주시", "province": "충청북도", "total_budget": 1963900.0, "budget_items": [{"no": 286, "province": "충청북도", "city": "청주시", "dept": "환경정책과", "category": "모니터링", "project": "악취 모니터링 시스템 유지관리 (오창 및 산단 지역)", "amount": 48000.0, "keyword": "악취, 모니터링"}, {"no": 287, "province": "충청북도", "city": "청주시", "dept": "환경정책과", "category": "모니터링", "project": "대기오염 자동측정망 운영 및 유지보수", "amount": 156000.0, "keyword": "대기, 모니터링"}, {"no": 288, "province": "충청북도", "city": "청주시", "dept": "환경정책과", "category": "감시단", "project": "민간 환경 감시단 운영 (산단 주변 오염행위 감시)", "amount": 184500.0, "keyword": "감시단"}, {"no": 289, "province": "충청북도", "city": "청주시", "dept": "환경정책과", "category": "악취 관리", "project": "소규모 사업장 방지시설 설치 지원사업 (악취 포함)", "amount": 1240000.0, "keyword": "악취"}, {"no": 290, "province": "충청북도", "city": "청주시", "dept": "환경정책과", "category": "기술진단", "project": "사업장 악취 원인 분석 및 기술진단 용역", "amount": 45000.0, "keyword": "악취, 기술진단"}, {"no": 291, "province": "충청북도", "city": "청주시", "dept": "하수처리과", "category": "기술진단", "project": "공공하수처리시설 악취 기술진단 용역", "amount": 50000.0, "keyword": "악취, 기술진단"}, {"no": 292, "province": "충청북도", "city": "청주시", "dept": "하수처리과", "category": "기술진단", "project": "가축분뇨 공공처리시설 기술진단", "amount": 30000.0, "keyword": "가축분뇨, 기술진단"}, {"no": 293, "province": "충청북도", "city": "청주시", "dept": "하수처리과", "category": "모니터링", "project": "하수처리장 수질원격감시체계(TMS) 유지관리", "amount": 75000.0, "keyword": "모니터링, TMS"}, {"no": 294, "province": "충청북도", "city": "청주시", "dept": "하수처리과", "category": "관제", "project": "하수도 시설물 통합 관제 시스템 유지보수", "amount": 120000.0, "keyword": "관제"}, {"no": 295, "province": "충청북도", "city": "청주시", "dept": "농업정책과", "category": "모니터링", "project": "농업용수 수질 모니터링 및 검사", "amount": 15400.0, "keyword": "모니터링"}], "contacts": [{"dept": "보건환경위원회", "rank": "위원장", "name": "변은영", "email": "eyregina@naver.com", "phone": "201-3746"}, {"dept": "보건환경위원회", "rank": "부위원장", "name": "홍순철", "email": "hansung2339@hanmail.net", "phone": "201-3770"}, {"dept": "보건환경위원회", "rank": "위원", "name": "김완식", "email": "kwstel@hanmail.net", "phone": "201-3764"}, {"dept": "보건환경위원회", "rank": "위원", "name": "남연심", "email": "namys0112@hanmail.net", "phone": "201-3780"}, {"dept": "보건환경위원회", "rank": "위원", "name": "박승찬", "email": "angelpsc@nate.com", "phone": "010-4554-2370"}, {"dept": "보건환경위원회", "rank": "위원", "name": "박완희", "email": "pwh5505@hanmail.net", "phone": "010-8438-0603"}, {"dept": "보건환경위원회", "rank": "위원", "name": "이영신", "email": "obeygod7@daum.net", "phone": "201-3005"}]}, {"city": "충주시", "province": "충청북도", "total_budget": 3141504.0, "budget_items": [{"no": 273, "province": "충청북도", "city": "충주시", "dept": "대기환경과", "category": "감시단", "project": "미세먼지 불법과다 배출원 감시 사업 (인건비 및 운영비)", "amount": 129000.0, "keyword": "감시단, 미세먼지"}, {"no": 274, "province": "충청북도", "city": "충주시", "dept": "대기환경과", "category": "모니터링", "project": "대기오염측정망 운영관리", "amount": 39600.0, "keyword": "모니터링, 대기"}, {"no": 275, "province": "충청북도", "city": "충주시", "dept": "대기환경과", "category": "악취 관리", "project": "소규모 사업장 방지시설 설치 지원사업 (악취 방지 포함)", "amount": 148000.0, "keyword": "악취, 방지시설"}, {"no": 276, "province": "충청북도", "city": "충주시", "dept": "대기환경과", "category": "모니터링", "project": "굴뚝자동측정기기(TMS) 설치운영관리비 지원", "amount": 5000.0, "keyword": "모니터링, TMS"}, {"no": 277, "province": "충청북도", "city": "충주시", "dept": "수질환경과", "category": "모니터링", "project": "무인악취측정 및 포집장치 통신요금", "amount": 1320.0, "keyword": "악취, 모니터링"}, {"no": 278, "province": "충청북도", "city": "충주시", "dept": "수질환경과", "category": "기술진단", "project": "공공폐수처리시설 수질TMS 정도검사 수수료", "amount": 11224.0, "keyword": "기술진단, TMS"}, {"no": 279, "province": "충청북도", "city": "충주시", "dept": "수질환경과", "category": "관제/모니터링", "project": "공공폐수처리시설 수질TMS 위탁관리", "amount": 300000.0, "keyword": "관제, 모니터링"}, {"no": 280, "province": "충청북도", "city": "충주시", "dept": "자원순환과", "category": "악취 관리", "project": "통합바이오가스화시설 설치사업 (악취 저감 공정 포함)", "amount": 1214000.0, "keyword": "악취, 환경시설"}, {"no": 281, "province": "충청북도", "city": "충주시", "dept": "정보통신과", "category": "관제/모니터링", "project": "통합관제센터 CCTV 모니터링 민간위탁", "amount": 626184.0, "keyword": "관제, 모니터링"}, {"no": 282, "province": "충청북도", "city": "충주시", "dept": "정보통신과", "category": "관제/모니터링", "project": "초등학교 CCTV 통합관제센터 연계 모니터링", "amount": 337176.0, "keyword": "관제, 모니터링"}, {"no": 283, "province": "충청북도", "city": "충주시", "dept": "하수도사업소", "category": "악취 관리", "project": "협잡물보관시설 악취저감시스템 설치 (충주처리장)", "amount": 100000.0, "keyword": "악취, 저감시스템"}, {"no": 284, "province": "충청북도", "city": "충주시", "dept": "하수도사업소", "category": "악취 관리", "project": "미륵리 공공하수처리장 탈취기 설치", "amount": 180000.0, "keyword": "악취, 탈취기"}, {"no": 285, "province": "충청북도", "city": "충주시", "dept": "하수도사업소", "category": "기술진단", "project": "소규모 하수처리장 하수관로 조사 용역", "amount": 50000.0, "keyword": "기술진단, 하수"}], "contacts": [{"dept": "산업건설위원회", "rank": "위원장", "name": "신효일", "email": "ss6185@naver.com", "phone": "043-850-2951"}, {"dept": "산업건설위원회", "rank": "부위원장", "name": "손상현", "email": "shson119@hanmail.net", "phone": "043-850-2966"}, {"dept": "산업건설위원회", "rank": "위원", "name": "곽명환", "email": "hahababo@naver.com", "phone": "043-850-2901"}, {"dept": "산업건설위원회", "rank": "위원", "name": "박해수", "email": "para0230@hanmail.net", "phone": "043-850-2964"}, {"dept": "산업건설위원회", "rank": "위원", "name": "서원복", "email": "soe4289@hanmail.net", "phone": "043-850-2956"}, {"dept": "산업건설위원회", "rank": "위원", "name": "이회수", "email": "su4771@naver.com", "phone": "043-850-2957"}]}, {"city": "세종시", "province": "특별자치시", "total_budget": 1687000.0, "budget_items": [{"no": 299, "province": "특별자치시", "city": "세종시", "dept": "환경정책과", "category": "모니터링", "project": "환경 모니터링 시스템 통합 유지관리", "amount": 45000.0, "keyword": "모니터링, 환경"}, {"no": 300, "province": "특별자치시", "city": "세종시", "dept": "환경정책과", "category": "모니터링", "project": "대기오염 자동측정망 운영관리", "amount": 165000.0, "keyword": "대기, 모니터링"}, {"no": 301, "province": "특별자치시", "city": "세종시", "dept": "환경정책과", "category": "감시단", "project": "미세먼지 불법배출 민간감시단 운영", "amount": 175000.0, "keyword": "감시단, 미세먼지"}, {"no": 302, "province": "특별자치시", "city": "세종시", "dept": "환경정책과", "category": "악취 관리", "project": "소규모 사업장 방지시설 설치 지원 (악취 저감 포함)", "amount": 360000.0, "keyword": "악취, 방지시설"}, {"no": 303, "province": "특별자치시", "city": "세종시", "dept": "환경정책과", "category": "기술진단", "project": "사업장 악취 원인 분석 및 기술진단 지원", "amount": 20000.0, "keyword": "악취, 기술진단"}, {"no": 304, "province": "특별자치시", "city": "세종시", "dept": "물관리정책과", "category": "모니터링", "project": "수질자동측정망(TMS) 유지관리 및 운영", "amount": 82000.0, "keyword": "모니터링, TMS"}, {"no": 305, "province": "특별자치시", "city": "세종시", "dept": "물관리정책과", "category": "기술진단", "project": "공공폐수처리시설 기술진단 용역 (연기/전의산단 등)", "amount": 60000.0, "keyword": "기술진단, 폐수"}, {"no": 306, "province": "특별자치시", "city": "세종시", "dept": "물관리정책과", "category": "관제", "project": "비점오염저감시설 통합 모니터링 및 관제", "amount": 35000.0, "keyword": "관제, 모니터링"}, {"no": 307, "province": "특별자치시", "city": "세종시", "dept": "상하수도사업소", "category": "기술진단", "project": "노후 하수관로 정밀조사 및 기술진단 용역", "amount": 450000.0, "keyword": "기술진단, 하수"}, {"no": 308, "province": "특별자치시", "city": "세종시", "dept": "상하수도사업소", "category": "관제", "project": "상하수도 원격검침 및 통합 관제시스템 유지관리", "amount": 210000.0, "keyword": "관제, 모니터링"}, {"no": 309, "province": "특별자치시", "city": "세종시", "dept": "상하수도사업소", "category": "악취 관리", "project": "하수도 시설물 악취 저감 장치 정비", "amount": 85000.0, "keyword": "악취, 하수관로"}], "contacts": [{"dept": "산업건설위원회", "rank": "위원장", "name": "김재형", "email": "hyung3440@naver.com", "phone": "010-6359-4090"}, {"dept": "산업건설위원회", "rank": "부위원장", "name": "최원석", "email": "choiwonseok367@gmail.com", "phone": "010-4554-5079"}, {"dept": "산업건설위원회", "rank": "위원", "name": "김광운", "email": "kkw8925@hanmail.net", "phone": "010-2972-8899"}, {"dept": "산업건설위원회", "rank": "위원", "name": "김학서", "email": "hynixt@hanmail.net", "phone": "010-5464-1740"}, {"dept": "산업건설위원회", "rank": "위원", "name": "김현옥", "email": "1co2213@hanmail.net", "phone": "010-7366-4436"}, {"dept": "산업건설위원회", "rank": "위원", "name": "김효숙", "email": "youbi1218@naver.com", "phone": "010-8402-0515"}, {"dept": "산업건설위원회", "rank": "위원", "name": "안신일", "email": "asi1443@naver.com", "phone": "010-7902-2664"}]}];
+
+// Province color map
+const provinceColors = {
+  '경상북도': '#f59e0b',
+  '경상남도': '#10b981',
+  '광역시': '#3b82f6',
+  '전라남도': '#8b5cf6',
+  '전라북도': '#ec4899',
+  '충청북도': '#06b6d4',
+  '충청남도': '#f97316',
+  '특별자치시': '#84cc16',
+  '경기도': '#e11d48',
+  '서울특별시': '#f472b6',
+};
+
+function getColor(province) {
+  return provinceColors[province] || '#94a3b8';
+}
+
+function formatAmount(v) {
+  if (!v) return '0';
+  if (v >= 100000) return (v/100000).toFixed(1) + '억';
+  if (v >= 10000) return (v/10000).toFixed(1) + '만';
+  return v.toLocaleString();
+}
+
+function getKeywordClass(kw) {
+  if (!kw) return 'kw-etc';
+  const k = kw.toLowerCase();
+  if (k.includes('악취') && k.includes('기술')) return 'kw-기술진단';
+  if (k.includes('기술진단') || k.includes('기술 진단')) return 'kw-기술진단';
+  if (k.includes('악취')) return 'kw-악취';
+  if (k.includes('모니터링')) return 'kw-모니터링';
+  if (k.includes('감시단')) return 'kw-감시단';
+  if (k.includes('관제')) return 'kw-관제';
+  return 'kw-etc';
+}
+
+let allRegions = RAW_DATA.filter(r => r.city);
+let filteredRegions = [...allRegions];
+let selectedCity = null;
+let activeProvince = 'ALL';
+
+// Compute stats
+function updateStats() {
+  const visibleRegions = filteredRegions;
+  document.getElementById('stat-regions').textContent = visibleRegions.length;
+  const totalBudget = allRegions.reduce((s, r) => s + r.total_budget, 0);
+  document.getElementById('stat-total').textContent = (totalBudget / 100000).toFixed(0) + '억';
+  const totalItems = allRegions.reduce((s, r) => s + r.budget_items.filter(i => i.project).length, 0);
+  document.getElementById('stat-items').textContent = totalItems;
+  const totalContacts = allRegions.reduce((s, r) => s + r.contacts.length, 0);
+  document.getElementById('stat-contacts').textContent = totalContacts;
+}
+
+// Build province filters
+function buildFilters() {
+  const provinces = ['ALL', ...Object.keys(provinceColors)];
+  const container = document.getElementById('provinceFilters');
+  container.innerHTML = '';
+  provinces.forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'filter-btn' + (p === activeProvince ? ' active' : '');
+    btn.textContent = p === 'ALL' ? '전체' : p;
+    btn.onclick = () => {
+      activeProvince = p;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      applyFilters();
+    };
+    container.appendChild(btn);
+  });
+}
+
+function applyFilters() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const sort = document.getElementById('sortSelect').value;
+  
+  filteredRegions = allRegions.filter(r => {
+    if (activeProvince !== 'ALL' && r.province !== activeProvince) return false;
+    if (q) {
+      const haystack = [r.city, r.province,
+        ...r.budget_items.map(i => i.project + ' ' + i.dept + ' ' + i.category),
+        ...r.contacts.map(c => c.name + ' ' + c.dept)
+      ].join(' ').toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (sort === 'budget_desc') filteredRegions.sort((a,b) => b.total_budget - a.total_budget);
+  else if (sort === 'budget_asc') filteredRegions.sort((a,b) => a.total_budget - b.total_budget);
+  else if (sort === 'items') filteredRegions.sort((a,b) => b.budget_items.filter(i=>i.project).length - a.budget_items.filter(i=>i.project).length);
+  else filteredRegions.sort((a,b) => a.city.localeCompare(b.city));
+
+  // Ensure parent cities always appear before their children
+  const parentOrder = {};
+  filteredRegions.forEach((r, i) => { if (SUB_REGIONS[r.city]) parentOrder[r.city] = i; });
+  filteredRegions.sort((a, b) => {
+    const aParent = PARENT_OF[a.city];
+    const bParent = PARENT_OF[b.city];
+    // If a is a child of b's parent group, or b is a child, reorder so parent comes first
+    if (aParent && parentOrder[aParent] !== undefined) {
+      if (!bParent && b.city === aParent) return 1; // a is child, b is parent -> parent first
+      if (bParent === aParent) return 0; // same parent, keep relative order
+      if (!bParent && parentOrder[b.city] !== undefined) {
+        // both are parents, keep order
+        return 0;
+      }
+    }
+    if (bParent && parentOrder[bParent] !== undefined) {
+      if (!aParent && a.city === bParent) return -1; // b is child, a is parent -> parent first
+    }
+    return 0;
+  });
+
+  // Final stable sort: insert children right after their parent
+  const reordered = [];
+  const childrenAdded = new Set();
+  filteredRegions.forEach(r => {
+    if (childrenAdded.has(r.city)) return;
+    reordered.push(r);
+    if (SUB_REGIONS[r.city]) {
+      SUB_REGIONS[r.city].forEach(childCity => {
+        const child = filteredRegions.find(fr => fr.city === childCity);
+        if (child && !childrenAdded.has(childCity)) {
+          reordered.push(child);
+          childrenAdded.add(childCity);
+        }
+      });
+    }
+  });
+  filteredRegions = reordered;
+
+  renderList();
+}
+
+// Sub-region map: parent city -> [child city]
+const SUB_REGIONS = {
+  '울산광역시': ['울주군청'],
+  '서울특별시': ['강남구청', '강동구청', '광진구청', '서초구청', '송파구청', '영등포구청', '중랑구청'],
+};
+const PARENT_OF = {};
+Object.entries(SUB_REGIONS).forEach(([parent, children]) => {
+  children.forEach(child => { PARENT_OF[child] = parent; });
+});
+
+function renderList() {
+  const container = document.getElementById('regionList');
+  if (filteredRegions.length === 0) {
+    container.innerHTML = '<div class="no-results">검색 결과가 없습니다</div>';
+    return;
+  }
+  // Build set of visible cities
+  const visibleCities = new Set(filteredRegions.map(r => r.city));
+  
+  let html = '';
+  const rendered = new Set();
+  
+  filteredRegions.forEach(r => {
+    if (rendered.has(r.city)) return;
+    
+    // 이미 부모가 visible하고 자신이 자식이라면 독립 렌더링 생략 (부모 렌더링 시 함께 처리됨)
+    const parentCity = PARENT_OF[r.city];
+    if (parentCity && visibleCities.has(parentCity)) return;
+    
+    rendered.add(r.city);
+    
+    const isParent = !!SUB_REGIONS[r.city];
+    const isSub = !!PARENT_OF[r.city];
+    const color = getColor(r.province);
+    const itemCount = r.budget_items.filter(i => i.project).length;
+    const isActive = r.city === selectedCity ? ' active' : '';
+    const parentHasSub = isParent && (SUB_REGIONS[r.city] || []).some(c => visibleCities.has(c));
+    const isParentCity = isParent && !PARENT_OF[r.city];
+    
+    html += `<div class="region-item${isActive}${isSub ? ' sub-region' : ''}${parentHasSub ? ' parent-has-sub' : ''}${isParentCity ? ' parent-city' : ''}" onclick="selectRegion('${r.city}')">
+      ${isSub ? '<div class="sub-region-connector"></div>' : ''}
+      <div class="region-dot" style="background:${color}; box-shadow:0 0 6px ${color}60; ${isSub ? 'width:6px;height:6px' : ''}"></div>
+      <div class="region-info">
+        <div class="region-name">${isSub ? '└ ' : ''}${r.city}</div>
+        <div class="region-province">${isSub ? (PARENT_OF[r.city] || r.province) + ' 산하' : r.province}</div>
+      </div>
+      <div>
+        <div class="region-amount">${formatAmount(r.total_budget)}</div>
+        <div class="region-badges">
+          ${itemCount > 0 ? `<span class="badge badge-budget">예산 ${itemCount}</span>` : ''}
+          ${r.contacts.length > 0 ? `<span class="badge badge-contact">위원 ${r.contacts.length}</span>` : ''}
+        </div>
+      </div>
+    </div>`;
+    
+    // Render children immediately after parent
+    if (isParent) {
+      (SUB_REGIONS[r.city] || []).forEach(childCity => {
+        if (!visibleCities.has(childCity) || rendered.has(childCity)) return;
+        rendered.add(childCity);
+        const child = filteredRegions.find(fr => fr.city === childCity);
+        if (!child) return;
+        const childItemCount = child.budget_items.filter(i => i.project).length;
+        const childActive = child.city === selectedCity ? ' active' : '';
+        html += `<div class="region-item sub-region${childActive}" onclick="selectRegion('${child.city}')">
+          <div class="sub-region-connector"></div>
+          <div class="region-dot" style="background:${color}; box-shadow:0 0 6px ${color}60; width:6px;height:6px"></div>
+          <div class="region-info">
+            <div class="region-name">└ ${child.city}</div>
+            <div class="region-province">${PARENT_OF[child.city] || child.province} 산하</div>
+          </div>
+          <div>
+            <div class="region-amount">${formatAmount(child.total_budget)}</div>
+            <div class="region-badges">
+              ${childItemCount > 0 ? `<span class="badge badge-budget">예산 ${childItemCount}</span>` : ''}
+              ${child.contacts.length > 0 ? `<span class="badge badge-contact">위원 ${child.contacts.length}</span>` : ''}
+            </div>
+          </div>
+        </div>`;
+      });
+    }
+  });
+  
+  container.innerHTML = html;
+}
+
+function selectRegion(city) {
+  selectedCity = city;
+  // Update active state in list
+  document.querySelectorAll('.region-item').forEach(el => el.classList.remove('active'));
+  const items = document.querySelectorAll('.region-item');
+  const region = filteredRegions.find(r => r.city === city);
+  const idx = filteredRegions.indexOf(region);
+  if (idx >= 0 && items[idx]) items[idx].classList.add('active');
+  
+  renderDetail(region);
+}
+
+function renderDetail(region) {
+  if (!region) return;
+  const panel = document.getElementById('detailPanel');
+  const color = getColor(region.province);
+  const budgetItems = region.budget_items.filter(i => i.project);
+  
+  // If this is a parent-summary region, show sub-region cards first
+  const subCities = SUB_REGIONS[region.city] || [];
+  const subRegions = subCities.map(c => allRegions.find(r => r.city === c)).filter(Boolean);
+  
+  // Keyword summary
+  const kwMap = {};
+  budgetItems.forEach(item => {
+    const kws = item.keyword.split(',').map(k => k.trim()).filter(Boolean);
+    kws.forEach(kw => { kwMap[kw] = (kwMap[kw] || 0) + 1; });
+  });
+  const topKws = Object.entries(kwMap).sort((a,b) => b[1]-a[1]).slice(0, 8);
+  
+  panel.innerHTML = `
+    <div class="detail-header">
+      <div class="detail-title-group">
+        <h2 style="color:${color}">${region.city}</h2>
+        <p>${region.province} · 예산항목 ${budgetItems.length}건 · 위원 ${region.contacts.length}명</p>
+      </div>
+      <div class="total-budget-chip">
+        <div class="amount">${region.total_budget.toLocaleString()}</div>
+        <div class="label">총 예산 (천원)</div>
+      </div>
+    </div>
+
+    ${subRegions.length > 0 ? `
+    <div class="section">
+      <div class="section-title">🏙️ 하위 구청 현황</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:8px">
+        ${subRegions.map(sub => {
+          const subItems = sub.budget_items.filter(i => i.project);
+          return `<div onclick="selectRegion('${sub.city}')" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;cursor:pointer;transition:border-color 0.15s" onmouseover="this.style.borderColor='${color}'" onmouseout="this.style.borderColor='var(--border)'">
+            <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px">${sub.city}</div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:${color};font-weight:700">${sub.total_budget.toLocaleString()}</div>
+            <div style="font-size:10px;color:var(--text-muted);margin-top:2px">천원 · 사업 ${subItems.length}건</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>` : ''}
+
+    ${topKws.length > 0 ? `
+    <div class="section">
+      <div class="section-title">📌 키워드 현황</div>
+      <div class="keyword-summary">
+        ${topKws.map(([kw, cnt]) => `<span class="kw-chip ${getKeywordClass(kw)}">${kw} <strong>${cnt}</strong></span>`).join('')}
+      </div>
+    </div>` : ''}
+
+    ${region.contacts.length > 0 ? `
+    <div class="section">
+      <div class="section-title">👥 지역별 위원 연락망</div>
+      <div class="contacts-grid">
+        ${region.contacts.map(c => `
+          <div class="contact-card">
+            <span class="contact-rank rank-${c.rank}">${c.rank || '위원'}</span>
+            <div class="contact-name">${c.name}</div>
+            <div class="contact-dept">${c.dept}</div>
+            <div class="contact-info">
+              ${c.email && c.email !== '-' ? `<a href="mailto:${c.email}">✉ ${c.email}</a>` : ''}
+              ${c.phone && c.phone !== '-' ? `<a href="tel:${c.phone}">📞 ${c.phone}</a>` : ''}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>` : '<div class="section"><div class="section-title">👥 위원 연락망</div><p style="color:var(--text-muted);font-size:13px">등록된 위원 연락망이 없습니다</p></div>'}
+
+    ${budgetItems.length > 0 ? `
+    <div class="section">
+      <div class="section-title">💰 예산 세부 내역</div>
+      <div style="overflow-x:auto;border-radius:8px;border:1px solid var(--border)">
+        <table class="budget-table">
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>담당부서</th>
+              <th>카테고리</th>
+              <th>주요 사업명</th>
+              <th>키워드</th>
+              <th style="text-align:right">예산 (천원)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${budgetItems.map(item => `
+              <tr>
+                <td style="font-family:monospace;color:var(--text-muted)">${item.no}</td>
+                <td>${item.dept || '-'}</td>
+                <td>${item.category || '-'}</td>
+                <td class="project-col">${item.project}</td>
+                <td>${item.keyword ? `<span class="keyword-tag ${getKeywordClass(item.keyword)}">${item.keyword}</span>` : ''}</td>
+                <td class="amount-col">${item.amount > 0 ? item.amount.toLocaleString() : '-'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>` : ''}
+  `;
+}
+
+// Init
+buildFilters();
+applyFilters();
+updateStats();
+
+document.getElementById('searchInput').addEventListener('input', applyFilters);
+document.getElementById('sortSelect').addEventListener('change', applyFilters);
+</script>
+</body>
+</html>
